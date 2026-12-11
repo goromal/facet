@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# facet: start and drive the facet desktop.
+#
+# Works from a git checkout (bin/facet next to shell/ and hypr/) and from an
+# install (bin/facet with share/facet/{shell,hypr}).
+set -euo pipefail
+
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [[ -d "$here/../shell" ]]; then
+    share="$(cd "$here/.." && pwd)"
+else
+    share="$(cd "$here/../share/facet" && pwd)"
+fi
+
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/facet"
+path_file="$state_dir/shell-path"
+
+usage() {
+    cat <<EOF
+usage: facet <command> [args]
+
+  session          start Hyprland with the facet config (used by the login session)
+  run [DIR]        (re)start the shell from DIR (default: $share/shell)
+  dev [DIR]        like run, but from a checkout; edits to its QML reload live
+                   (default: ./shell if present)
+  restart          restart the shell from the directory it last ran from
+  kill             stop the shell
+  ipc ARGS...      forward to 'quickshell ipc' for the running shell,
+                   e.g. 'facet ipc call launcher toggle'
+  log              follow the running shell's log
+EOF
+}
+
+current_path() {
+    if [[ -f "$path_file" ]]; then cat "$path_file"; else echo "$share/shell"; fi
+}
+
+stop_shell() {
+    local p
+    p="$(current_path)"
+    quickshell kill -p "$p" >/dev/null 2>&1 || true
+}
+
+start_shell() {
+    local dir
+    dir="$(readlink -f "$1")"
+    if [[ ! -f "$dir/shell.qml" ]]; then
+        echo "facet: no shell.qml in $dir" >&2
+        exit 1
+    fi
+    stop_shell
+    mkdir -p "$state_dir"
+    echo "$dir" > "$path_file"
+    quickshell -d -p "$dir"
+    echo "facet: shell running from $dir"
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+    session)
+        rm -f "$path_file"
+        exec start-hyprland -- --config "$share/hypr/hyprland.lua" "$@"
+        ;;
+    run)
+        start_shell "${1:-$share/shell}"
+        ;;
+    dev)
+        if [[ $# -gt 0 ]]; then
+            start_shell "$1"
+        elif [[ -f ./shell/shell.qml ]]; then
+            start_shell ./shell
+        elif [[ -f ./shell.qml ]]; then
+            start_shell .
+        else
+            echo "facet: run 'facet dev' from a facet checkout or pass its shell/ directory" >&2
+            exit 1
+        fi
+        ;;
+    restart)
+        start_shell "$(current_path)"
+        ;;
+    kill)
+        stop_shell
+        rm -f "$path_file"
+        ;;
+    ipc)
+        exec quickshell ipc -p "$(current_path)" "$@"
+        ;;
+    log)
+        exec quickshell log -f -p "$(current_path)"
+        ;;
+    help | -h | --help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+esac
