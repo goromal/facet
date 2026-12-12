@@ -48,7 +48,24 @@ PanelWindow {
         return t.address.startsWith("0x") ? t.address : "0x" + t.address;
     }
 
+    // The window to bring forward once the overview has closed.
+    property var pendingActivate: null
+
+    // Close first: while the overview is open it holds exclusive keyboard focus,
+    // so focusing a window from here doesn't take, and Hyprland's bring_to_top
+    // (which ignores its window argument) raised whatever window was focused
+    // before. Once the overlay is gone, focus the chosen window and raise it by
+    // address.
     function activate(t) {
+        if (!t) return;
+        pendingActivate = t;
+        close();
+        activateLater.restart();
+    }
+
+    function finishActivate() {
+        const t = pendingActivate;
+        pendingActivate = null;
         if (!t) return;
         const selector = `address:${addressOf(t)}`;
         if (t.workspace?.name === "special:minimized") {
@@ -56,8 +73,14 @@ PanelWindow {
             Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${ws}, follow = false, window = "${selector}" })`);
         }
         Hyprland.dispatch(`hl.dsp.focus({ window = "${selector}" })`);
-        Hyprland.dispatch(`hl.dsp.window.bring_to_top({ window = "${selector}" })`);
-        close();
+        Hyprland.dispatch(`hl.dsp.window.alter_zorder({ mode = "top", window = "${selector}" })`);
+    }
+
+    Timer {
+        id: activateLater
+
+        interval: 60
+        onTriggered: root.finishActivate()
     }
 
     function move(delta) {
