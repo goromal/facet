@@ -35,6 +35,10 @@ windows with title bars, and an overview of every window.
   selects it with `GTK_THEME`. GTK 4 ignores theme overrides when the user CSS imports
   a theme, so instead the user CSS imports `~/.local/state/facet/gtk4-menus.css`,
   which `facet session` creates at login and deletes at logout.
+- **Pointer:** an arrowhead split into two right triangles with a thin gap, white
+  and cyan with a black outline so it shows on any background (`Facet-cursors`;
+  other shapes such as text and resize come from Adwaita). GTK 3 apps draw their
+  own cursor from the GNOME setting, so they still show Adwaita's.
 - **Lock screen** (Super+L, the Lock button, 10 idle minutes, before suspend, or
   `loginctl lock-session`): black, the logo in white with a cyan glow, and a password
   field checked through the `facet-lock` PAM service.
@@ -52,6 +56,7 @@ windows with title bars, and an overview of every window.
 | `bin/facet` | CLI that starts the session and drives the shell. |
 | `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
 | `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session. |
+| `cursor/` | Generator for the `Facet-cursors` pointer theme (built by the package). |
 
 Shell components: `Wallpaper`, `Bar` (`Mark`, `Pinned`, `Vitals`, `Tray`, `Status`,
 `QuickSettings`), `Overview`, `Launcher` and `Notifications`. `Apps` and `AppList`

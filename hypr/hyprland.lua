@@ -18,6 +18,34 @@ local barBlack = "rgba(020608ee)"
 -- Height of the shell's top bar plus its margins (Theme.gap + Theme.barHeight),
 -- which the half-screen snaps keep clear of.
 local barReserve = 44
+-- Height of the hyprbars title bar, which sits above a window's own area.
+local titleBarHeight = 28
+
+-- Apps that draw their own title bar and buttons (GTK4/libadwaita, Chromium and
+-- Electron) get no hyprbars bar, or they would have two. Entries are exact window
+-- classes, or prefixes when they end in ".*".
+local ownTitleBar = { "org.gnome.*", "com.github.PintaProject.Pinta", "google-chrome", "chromium.*", "code", "Code" }
+
+local function drawsOwnTitleBar(class)
+    for _, c in ipairs(ownTitleBar) do
+        if c:sub(-2) == ".*" then
+            if class:sub(1, #c - 2) == c:sub(1, -3) then return true end
+        elseif class == c then
+            return true
+        end
+    end
+    return false
+end
+
+local function ownTitleBarRegex()
+    local alternatives = {}
+    for _, c in ipairs(ownTitleBar) do
+        local prefix = c:sub(-2) == ".*"
+        local literal = (prefix and c:sub(1, -3) or c):gsub("%.", "\\.")
+        table.insert(alternatives, literal .. (prefix and ".*" or ""))
+    end
+    return "^(" .. table.concat(alternatives, "|") .. ")$"
+end
 
 hl.monitor({
     output   = "",
@@ -28,6 +56,8 @@ hl.monitor({
     scale    = 1,
 })
 
+-- The facet pointer (cursor/make_cursor.py); other shapes come from Adwaita.
+hl.env("XCURSOR_THEME", "Facet-cursors")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
@@ -35,6 +65,7 @@ hl.env("GDK_BACKEND", "wayland,x11")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 
 hl.on("hyprland.start", function()
+    hl.exec_cmd("hyprctl setcursor Facet-cursors 24")
     hl.exec_cmd("facet run")
 end)
 
@@ -200,11 +231,9 @@ if hl.plugin.hyprbars then
         action = dispatch('hl.dsp.window.move({ workspace = "special:minimized", follow = false })'),
     })
 
-    -- Apps that draw their own title bar and buttons (GTK4/libadwaita, Chromium
-    -- and Electron) would otherwise get two. Extend in local.lua as needed.
     hl.window_rule({
         name  = "own-title-bar",
-        match = { class = "^(org\\.gnome\\..*|com\\.github\\.PintaProject\\.Pinta|google-chrome|chromium.*|code|Code)$" },
+        match = { class = ownTitleBarRegex() },
         ["hyprbars:no_bar"] = true,
     })
 end
@@ -213,10 +242,14 @@ end
 local function snap(side)
     return function()
         local m = hl.get_active_monitor()
-        if not m or not hl.get_active_window() then return end
+        local win = hl.get_active_window()
+        if not m or not win then return end
+        -- Window positions exclude the hyprbars title bar above them, so leave
+        -- room for it or it ends up under the shell's top bar.
+        local bar = (hl.plugin.hyprbars and not drawsOwnTitleBar(win.class or "")) and titleBarHeight or 0
         local gap = 10
-        local top = m.y + barReserve + gap
-        local h = m.height - barReserve - 2 * gap
+        local top = m.y + barReserve + gap + bar
+        local h = m.height - barReserve - 2 * gap - bar
         local w = math.floor((m.width - 3 * gap) / 2)
         local x = side == "left" and (m.x + gap) or (m.x + 2 * gap + w)
         hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))

@@ -105,6 +105,8 @@ case "$cmd" in
         # last session's logs in the state dir so a failed login can be diagnosed.
         mkdir -p "$log_dir"
         make_gtk_theme
+        # The facet pointer, for Hyprland and the apps it starts.
+        export XCURSOR_THEME=Facet-cursors XCURSOR_SIZE=24
         # GTK 4 apps ignore GTK_THEME's menus because the user CSS outranks themes;
         # the user CSS imports this file instead, which exists only during a session.
         cp "$share/gtk/menus-gtk4.css" "$log_dir/gtk4-menus.css"

@@ -113,7 +113,7 @@ Scope {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         mono: true
-                        text: Qt.formatDateTime(clock.date, "HH:mm")
+                        text: Qt.formatDateTime(clock.date, "h:mm AP")
                         font.pixelSize: 44
                         font.weight: Font.Light
                         color: Theme.text

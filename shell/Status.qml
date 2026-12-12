@@ -114,7 +114,7 @@ Row {
 
         Label {
             mono: true
-            text: Qt.formatDateTime(clock.date, "HH:mm")
+            text: Qt.formatDateTime(clock.date, "h:mm AP")
             font.pixelSize: 13
             font.weight: Font.Medium
             anchors.verticalCenter: parent.verticalCenter
