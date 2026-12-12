@@ -158,8 +158,16 @@ Popout {
         width: parent.width
         spacing: 6
 
-        readonly property real cell: (width - 3 * spacing) / 4
+        readonly property real cell: (width - 4 * spacing) / 5
 
+        SessionButton {
+            width: parent.cell
+            text: "Lock"
+            needsConfirm: false
+            onConfirmed: Ui.lockRequested()
+        }
+
+        // The lock screen also locks itself on logind's PrepareForSleep.
         SessionButton {
             width: parent.cell
             text: "Suspend"
@@ -185,13 +193,14 @@ Popout {
         }
     }
 
-    // Session actions take two clicks: the first arms the button for a few
-    // seconds, the second runs it.
+    // Session actions (except Lock) take two clicks: the first arms the button
+    // for a few seconds, the second runs it.
     component SessionButton: MouseArea {
         id: button
 
         property string text
         property var command: []
+        property bool needsConfirm: true
         property bool armed: false
         signal confirmed
 
@@ -199,7 +208,7 @@ Popout {
         cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
         onClicked: {
-            if (!armed) {
+            if (needsConfirm && !armed) {
                 armed = true;
                 disarm.restart();
                 return;

@@ -8,7 +8,7 @@ windows with title bars, and an overview of every window.
 
 ## What's on screen
 
-- **Bar, left:** the facet mark (click it for the overview) and your GNOME dash
+- **Bar, left:** the mark, your logo from `$FACET_LOGO` tinted cyan (click it for the overview) and your GNOME dash
   favorites (read live from `org.gnome.shell favorite-apps`).
 - **Bar, center:** the focused window's title.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
@@ -23,6 +23,17 @@ windows with title bars, and an overview of every window.
   title bar get one from the hyprbars plugin, with GNOME's minimize / maximize / close
   buttons; double-click it to maximize. Drag edges to resize. The focused window has a
   cyan glowing border.
+- **Focus** is click-to-focus, as on GNOME: hovering and scrolling reach the window
+  under the pointer, but the keyboard follows only clicks.
+- **Dragging:** hyprbars title bars drag. Apps that draw their own title bar (Files,
+  Chrome, VS Code) ask the compositor to move them, which Hyprland 0.55 doesn't
+  implement; move those with Super + drag.
+- **Menus:** `facet session` writes a `Facet` GTK theme (your GNOME GTK theme plus
+  `gtk/menus-gtk*.css`) and selects it with `GTK_THEME`, so GTK 3 context menus are
+  near-black with cyan hover. GTK 4 apps keep the user CSS's styling.
+- **Lock screen** (Super+L, the Lock button, 10 idle minutes, before suspend, or
+  `loginctl lock-session`): black, the logo in white with a cyan glow, and a password
+  field checked through the `facet-lock` PAM service.
 - **Overview** (tap Super): live thumbnails of every window, minimized ones included.
   Click a window (or use the arrow keys and Enter) to bring it forward; hover it for a
   close button. Start typing to search applications instead.
@@ -102,6 +113,8 @@ Hyprland --verify-config --config hypr/hyprland.lua
 | `Super + Left` / `Super + Right` | Fill the left / right half |
 | `Super + H` | Minimize (restore it from the overview) |
 | `Super + Q` / `Alt + F4` | Close window |
+| `Super + L` | Lock |
+| `Super + drag` / `Super + right-drag` | Move / resize any window |
 | `Super + F` | Fullscreen |
 | `Super + Return` | Terminal |
 | `Super + Shift + R` | Restart the shell |

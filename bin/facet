@@ -62,6 +62,39 @@ start_shell() {
     echo "facet: shell running from $dir"
 }
 
+# Writes a "Facet" GTK theme into the user's data dir: the GNOME GTK theme
+# (imported by absolute path, so its relative assets still resolve) followed by
+# facet's menu styling from gtk/. The Facet session selects it with GTK_THEME, so
+# GNOME keeps its own theme.
+make_gtk_theme() {
+    local data_home="${XDG_DATA_HOME:-$HOME/.local/share}" base v dir css
+    base="$(dconf read /org/gnome/desktop/interface/gtk-theme 2>/dev/null | tr -d "'")"
+    local -a dirs=("$data_home/themes" "$HOME/.themes" "$HOME/.nix-profile/share/themes")
+    IFS=: read -r -a data_dirs <<< "${XDG_DATA_DIRS:-/run/current-system/sw/share}"
+    for dir in "${data_dirs[@]}"; do dirs+=("$dir/themes"); done
+    for v in 3 4; do
+        css=""
+        for dir in "${dirs[@]}"; do
+            if [[ -n "$base" && -f "$dir/$base/gtk-$v.0/gtk.css" ]]; then
+                css="$(readlink -f "$dir/$base/gtk-$v.0/gtk.css")"
+                break
+            fi
+        done
+        mkdir -p "$data_home/themes/Facet/gtk-$v.0"
+        {
+            if [[ -n "$css" ]]; then
+                echo "@import url(\"file://$css\");"
+            elif [[ $v == 3 ]]; then
+                echo '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");'
+            else
+                echo '@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");'
+            fi
+            cat "$share/gtk/menus-gtk$v.css"
+        } > "$data_home/themes/Facet/gtk-$v.0/gtk.css"
+    done
+    export GTK_THEME=Facet
+}
+
 cmd="${1:-help}"
 shift || true
 
@@ -71,6 +104,7 @@ case "$cmd" in
         # Hyprland logs under $XDG_RUNTIME_DIR, which is gone after a reboot. Keep the
         # last session's logs in the state dir so a failed login can be diagnosed.
         mkdir -p "$log_dir"
+        make_gtk_theme
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
         latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"

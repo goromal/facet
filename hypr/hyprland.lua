@@ -68,7 +68,7 @@ hl.config({
             enabled = true,
             range = 14,
             render_power = 2,
-            color = 0x8800e5ff,
+            color = 0x4400e5ff,
             color_inactive = 0x00000000,
         },
         blur = {
@@ -102,7 +102,11 @@ hl.config({
 
     input = {
         kb_layout    = "us",
-        follow_mouse = 1,
+        -- GNOME-style click-to-focus: hovering and scrolling reach the window
+        -- under the pointer, but keyboard focus only moves on click. With
+        -- Hyprland's default (1), merely passing over a background window gave
+        -- it keyboard focus without raising it.
+        follow_mouse = 2,
         touchpad = {
             natural_scroll = true,
         },
@@ -226,6 +230,7 @@ hl.bind(mainMod .. " + TAB",         hl.dsp.exec_cmd(overview))
 hl.bind(mainMod .. " + SPACE",       hl.dsp.exec_cmd("facet ipc call launcher toggle"))
 hl.bind(mainMod .. " + Q",           hl.dsp.window.close())
 hl.bind("ALT + F4",                  hl.dsp.window.close())
+hl.bind(mainMod .. " + L",           hl.dsp.exec_cmd("facet ipc call lock lock"))
 hl.bind(mainMod .. " + SHIFT + E",   hl.dsp.exit())
 hl.bind(mainMod .. " + SHIFT + R",   hl.dsp.exec_cmd("facet restart"))
 hl.bind(mainMod .. " + F",           hl.dsp.window.fullscreen())

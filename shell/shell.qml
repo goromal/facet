@@ -20,4 +20,6 @@ ShellRoot {
     Overview {}
 
     Notifications {}
+
+    Lock {}
 }

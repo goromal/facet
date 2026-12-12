@@ -13,6 +13,8 @@ Singleton {
 
     // Asks the bar on the focused monitor to toggle one of its dropdowns.
     signal panelRequested(string name)
+    // Asks the lock screen to lock the session.
+    signal lockRequested
 
     function toggleLauncher() {
         overviewOpen = false;
