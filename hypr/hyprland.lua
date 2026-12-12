@@ -151,11 +151,15 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
--- Title bars (hyprbars). The session exports FACET_HYPRBARS with the plugin's
--- path; without it, windows simply have no server-side title bars.
-local hyprbars = os.getenv("FACET_HYPRBARS")
-if hyprbars and hyprbars ~= "" then
-    hl.plugin.load(hyprbars)
+-- Plugins, whose paths the session exports (unset: that feature is absent):
+--   FACET_HYPRBARS  title bars for apps that don't draw their own
+--   FACET_CSD       lets apps with their own title bar move/resize their windows,
+--                   which stock Hyprland doesn't implement (plugin/ in this repo)
+for _, var in ipairs({ "FACET_HYPRBARS", "FACET_CSD" }) do
+    local path = os.getenv(var)
+    if path and path ~= "" then
+        hl.plugin.load(path)
+    end
 end
 
 -- The plugin's options and Lua API exist only once it has loaded.

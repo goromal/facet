@@ -25,12 +25,16 @@ windows with title bars, and an overview of every window.
   cyan glowing border.
 - **Focus** is click-to-focus, as on GNOME: hovering and scrolling reach the window
   under the pointer, but the keyboard follows only clicks.
-- **Dragging:** hyprbars title bars drag. Apps that draw their own title bar (Files,
-  Chrome, VS Code) ask the compositor to move them, which Hyprland 0.55 doesn't
-  implement; move those with Super + drag.
-- **Menus:** `facet session` writes a `Facet` GTK theme (your GNOME GTK theme plus
-  `gtk/menus-gtk*.css`) and selects it with `GTK_THEME`, so GTK 3 context menus are
-  near-black with cyan hover. GTK 4 apps keep the user CSS's styling.
+- **Dragging:** every title bar drags. Apps that draw their own title bar (Files,
+  Chrome, VS Code) ask the compositor to move or resize them (`xdg_toplevel.move` /
+  `.resize`), which Hyprland 0.55 doesn't implement; the `facet-csd` plugin in
+  `plugin/` handles those requests with Hyprland's own drag. Super + drag works on
+  any window.
+- **Menus:** near-black with cyan hover, in Facet only. For GTK 3, `facet session`
+  writes a `Facet` GTK theme (your GNOME GTK theme plus `gtk/menus-gtk3.css`) and
+  selects it with `GTK_THEME`. GTK 4 ignores theme overrides when the user CSS imports
+  a theme, so instead the user CSS imports `~/.local/state/facet/gtk4-menus.css`,
+  which `facet session` creates at login and deletes at logout.
 - **Lock screen** (Super+L, the Lock button, 10 idle minutes, before suspend, or
   `loginctl lock-session`): black, the logo in white with a cyan glow, and a password
   field checked through the `facet-lock` PAM service.
@@ -46,6 +50,8 @@ windows with title bars, and an overview of every window.
 | `shell/Theme.qml` | Every color, font and metric. Start here to change the look. |
 | `hypr/hyprland.lua` | Hyprland config (Lua, Hyprland 0.55+). Its colors and gaps mirror `Theme.qml`. |
 | `bin/facet` | CLI that starts the session and drives the shell. |
+| `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
+| `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session. |
 
 Shell components: `Wallpaper`, `Bar` (`Mark`, `Pinned`, `Vitals`, `Tray`, `Status`,
 `QuickSettings`), `Overview`, `Launcher` and `Notifications`. `Apps` and `AppList`
@@ -69,8 +75,10 @@ up with two title bars (its own plus facet's), add a rule there:
 hl.window_rule({ name = "my-app-own-bar", match = { class = "^my-app$" }, ["hyprbars:no_bar"] = true })
 ```
 
-The session gets the hyprbars plugin path from `FACET_HYPRBARS` (set by the anixpkgs
-package); without it windows have no server-side title bars.
+The session gets plugin paths from `FACET_HYPRBARS` and `FACET_CSD` and the logo from
+`FACET_LOGO` (all set by the anixpkgs package). Without them, windows lack
+server-side title bars, client-side title bars don't drag, and the mark is a
+hexagon.
 
 After the feature is first enabled, **reboot before choosing Facet**. A deploy doesn't
 restart GDM (that would end your current session), and the running GDM can list the
