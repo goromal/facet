@@ -61,7 +61,17 @@ shift || true
 case "$cmd" in
     session)
         rm -f "$path_file"
-        exec start-hyprland -- --config "$share/hypr/hyprland.lua" "$@"
+        # Hyprland logs under $XDG_RUNTIME_DIR, which is gone after a reboot. Keep the
+        # last session's logs in the state dir so a failed login can be diagnosed.
+        log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
+        mkdir -p "$log_dir"
+        status=0
+        start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
+        latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"
+        if [[ -n "$latest" && -f "$latest/hyprland.log" ]]; then
+            cp "$latest/hyprland.log" "$log_dir/hyprland.log"
+        fi
+        exit "$status"
         ;;
     run)
         start_shell "${1:-$share/shell}"

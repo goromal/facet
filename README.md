@@ -26,6 +26,16 @@ Hyprland with `hypr/hyprland.lua`, which runs `facet run` to start the shell.
 Machine-specific Hyprland settings (monitor layout, input devices) go in
 `~/.config/facet/local.lua`, which the config loads last if it exists.
 
+After the feature is first enabled, **reboot before choosing Facet**. A deploy doesn't
+restart GDM (that would end your current session), and the running GDM can list the
+new session but can't start it until it restarts.
+
+If a login gets stuck on a blank screen, switch to a text console with
+`Ctrl+Alt+F3`, log in, and run `sudo systemctl restart display-manager` to get
+back to the login screen. Each session's logs are kept in `~/.local/state/facet/`
+(`session.log` and Hyprland's own `hyprland.log`), since Hyprland's runtime log
+directory doesn't survive a reboot.
+
 ## Iterating
 
 Inside a running facet session:
