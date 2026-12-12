@@ -10,7 +10,9 @@
 // Their minimize button sends xdg_toplevel.set_minimized, which Hyprland records
 // but otherwise ignores (it has no minimized state). The plugin moves the window
 // to the hidden special:minimized workspace instead, like facet's own minimize
-// button and Super+H; the overview brings it back.
+// button and Super+H; the overview brings it back. GTK 4 also disables its
+// minimize button unless the compositor advertises the minimize capability,
+// which Hyprland doesn't, so the plugin re-advertises the capabilities with it.
 
 #define WLR_USE_UNSTABLE
 
@@ -66,8 +68,21 @@ static void hookWindow(PHLWINDOW window) {
 
     resource->setMove([](CXdgToplevel*, wl_resource*, uint32_t) { beginDrag(MBIND_MOVE); });
     resource->setResize([](CXdgToplevel*, wl_resource*, uint32_t, xdgToplevelResizeEdge) { beginDrag(MBIND_RESIZE); });
+    // Re-advertise the window-manager capabilities with minimize added. The
+    // protocol requires a configure after a capability change.
+    if (resource->version() >= 5) {
+        wl_array caps;
+        wl_array_init(&caps);
+        for (const auto cap : {XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE})
+            *static_cast<uint32_t*>(wl_array_add(&caps, sizeof(uint32_t))) = cap;
+        resource->sendWmCapabilities(&caps);
+        wl_array_release(&caps);
+        window->m_xdgSurface->scheduleConfigure();
+    }
+
     resource->setSetMinimized([weak = PHLWINDOWREF{window}](CXdgToplevel*) {
         const auto w = weak.lock();
+        Log::logger->log(Log::DEBUG, "[facet-csd] set_minimized from {:x}", (uintptr_t)w.get());
         if (!w)
             return;
         HyprlandAPI::invokeHyprctlCommand(

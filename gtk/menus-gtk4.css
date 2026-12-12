@@ -1,5 +1,6 @@
 /* facet: GTK 4 menus (popover menus), near-black with cyan hover.
- * Appended after an import of the GNOME GTK theme by `facet session`. */
+ * `facet session` copies this to ~/.local/state/facet/, which the GTK user CSS
+ * imports, so it applies only in Facet. */
 
 /* As specific as the GTK themes' own popover rules (e.g. Nordic's), so these win. */
 popover.menu > contents,

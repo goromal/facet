@@ -31,15 +31,16 @@ windows with title bars, and an overview of every window.
   `plugin/` handles those requests with Hyprland's own drag. Super + drag works on
   any window. The plugin also turns those apps' minimize button
   (`xdg_toplevel.set_minimized`, which Hyprland ignores) into facet's minimize.
-- **Menus:** near-black with cyan hover, in Facet only. For GTK 3, `facet session`
-  writes a `Facet` GTK theme (your GNOME GTK theme plus `gtk/menus-gtk3.css`) and
-  selects it with `GTK_THEME`. GTK 4 ignores theme overrides when the user CSS imports
-  a theme, so instead the user CSS imports `~/.local/state/facet/gtk4-menus.css`,
-  which `facet session` creates at login and deletes at logout.
-- **Pointer:** an arrowhead split into two right triangles with a thin gap, white
-  and cyan with a black outline so it shows on any background (`Facet-cursors`;
-  other shapes such as text and resize come from Adwaita). GTK 3 apps draw their
-  own cursor from the GNOME setting, so they still show Adwaita's.
+- **Menus:** near-black with cyan hover, in Facet only. The GTK 3 and GTK 4 user CSS
+  (home-manager) import `~/.local/state/facet/gtk{3,4}-menus.css`, which
+  `facet session` creates at login and deletes at logout. (Selecting a theme with
+  `GTK_THEME` instead also restyles libadwaita apps such as Files, so facet doesn't.)
+- **Pointer:** a minimalist swept-wing shape, two halves with a thin gap, white and
+  cyan with a black outline so it shows on any background (`Facet-cursors`; other
+  shapes such as text and resize are copied from Adwaita so the theme is
+  self-contained, because Hyprland loads inherited themes in path order and would
+  let Adwaita's pointer win). Hyprland's sync of its cursor theme into GNOME's
+  settings is off, so GNOME keeps its own pointer.
 - **Lock screen** (Super+L, the Lock button, 10 idle minutes, before suspend, or
   `loginctl lock-session`): black, the logo in white with a cyan glow, and a password
   field checked through the `facet-lock` PAM service.

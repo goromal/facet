@@ -62,39 +62,6 @@ start_shell() {
     echo "facet: shell running from $dir"
 }
 
-# Writes a "Facet" GTK theme into the user's data dir: the GNOME GTK theme
-# (imported by absolute path, so its relative assets still resolve) followed by
-# facet's menu styling from gtk/. The Facet session selects it with GTK_THEME, so
-# GNOME keeps its own theme.
-make_gtk_theme() {
-    local data_home="${XDG_DATA_HOME:-$HOME/.local/share}" base v dir css
-    base="$(dconf read /org/gnome/desktop/interface/gtk-theme 2>/dev/null | tr -d "'")"
-    local -a dirs=("$data_home/themes" "$HOME/.themes" "$HOME/.nix-profile/share/themes")
-    IFS=: read -r -a data_dirs <<< "${XDG_DATA_DIRS:-/run/current-system/sw/share}"
-    for dir in "${data_dirs[@]}"; do dirs+=("$dir/themes"); done
-    for v in 3 4; do
-        css=""
-        for dir in "${dirs[@]}"; do
-            if [[ -n "$base" && -f "$dir/$base/gtk-$v.0/gtk.css" ]]; then
-                css="$(readlink -f "$dir/$base/gtk-$v.0/gtk.css")"
-                break
-            fi
-        done
-        mkdir -p "$data_home/themes/Facet/gtk-$v.0"
-        {
-            if [[ -n "$css" ]]; then
-                echo "@import url(\"file://$css\");"
-            elif [[ $v == 3 ]]; then
-                echo '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");'
-            else
-                echo '@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");'
-            fi
-            cat "$share/gtk/menus-gtk$v.css"
-        } > "$data_home/themes/Facet/gtk-$v.0/gtk.css"
-    done
-    export GTK_THEME=Facet
-}
-
 cmd="${1:-help}"
 shift || true
 
@@ -105,18 +72,22 @@ case "$cmd" in
         # last session's logs in the state dir so a failed login can be diagnosed.
         mkdir -p "$log_dir"
         # Cosmetic setup must never stop the session from starting.
-        make_gtk_theme || echo "facet: could not write the GTK theme" >&2
+        # An earlier facet version selected a generated GTK theme with GTK_THEME,
+        # which also restyled libadwaita apps; remove what it left behind.
+        rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Facet"
         # The facet pointer, for Hyprland and the apps it starts.
         export XCURSOR_THEME=Facet-cursors XCURSOR_SIZE=24
-        # GTK 4 apps ignore GTK_THEME's menus because the user CSS outranks themes;
-        # the user CSS imports this file instead, which exists only during a session.
-        # Written fresh: a copy of the read-only store file left by a session that
-        # was cut short (e.g. by a reboot) could not be overwritten.
-        { rm -f "$log_dir/gtk4-menus.css" && install -m 0644 "$share/gtk/menus-gtk4.css" "$log_dir/gtk4-menus.css"; } ||
-            echo "facet: could not write GTK 4 menu styling" >&2
+        # Menu styling for GTK 3 and GTK 4 apps. The user CSS (home-manager) imports
+        # these files, which exist only during a Facet session, so GNOME keeps its
+        # own menus. Written fresh each time: a read-only copy left by a session
+        # that was cut short (e.g. by a reboot) could not be overwritten.
+        for v in 3 4; do
+            { rm -f "$log_dir/gtk$v-menus.css" && install -m 0644 "$share/gtk/menus-gtk$v.css" "$log_dir/gtk$v-menus.css"; } ||
+                echo "facet: could not write GTK $v menu styling" >&2
+        done
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
-        rm -f "$log_dir/gtk4-menus.css"
+        rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
         latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"
         if [[ -n "$latest" && -f "$latest/hyprland.log" ]]; then
             cp "$latest/hyprland.log" "$log_dir/hyprland.log"

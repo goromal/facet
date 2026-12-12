@@ -65,7 +65,6 @@ hl.env("GDK_BACKEND", "wayland,x11")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("hyprctl setcursor Facet-cursors 24")
     hl.exec_cmd("facet run")
 end)
 
@@ -99,7 +98,7 @@ hl.config({
             enabled = true,
             range = 14,
             render_power = 2,
-            color = 0x4400e5ff,
+            color = 0x2200e5ff,
             color_inactive = 0x00000000,
         },
         blur = {
@@ -124,6 +123,12 @@ hl.config({
         force_default_wallpaper = 0,
         disable_hyprland_logo   = true,
         disable_splash_rendering = true,
+    },
+
+    -- Hyprland otherwise copies its cursor theme into GNOME's settings
+    -- (org.gnome.desktop.interface cursor-theme), changing GNOME's pointer too.
+    cursor = {
+        sync_gsettings_theme = false,
     },
 
     ecosystem = {

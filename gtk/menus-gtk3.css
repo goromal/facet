@@ -1,5 +1,6 @@
 /* facet: GTK 3 menus, near-black with cyan hover (colors from shell/Theme.qml).
- * Appended after an import of the GNOME GTK theme by `facet session`. */
+ * `facet session` copies this to ~/.local/state/facet/, which the GTK user CSS
+ * imports, so it applies only in Facet. */
 
 menu,
 .menu,
