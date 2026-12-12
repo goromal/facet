@@ -1,0 +1,72 @@
+/* facet: GTK 3 menus, near-black with cyan hover (colors from shell/Theme.qml).
+ * Appended after an import of the GNOME GTK theme by `facet session`. */
+
+menu,
+.menu,
+.context-menu,
+window.popup menu,
+menubar > menuitem > menu {
+    background-color: #03080a;
+    color: #d6fbff;
+    border: 1px solid #0b3a44;
+    padding: 4px 0;
+}
+
+window.popup,
+window.popup.background {
+    background-color: #03080a;
+}
+
+menu menuitem,
+.menu menuitem,
+.context-menu menuitem {
+    color: #d6fbff;
+    background-color: transparent;
+    background-image: none;
+    padding: 5px 14px;
+    text-shadow: none;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover {
+    background-color: #003c48;
+    color: #00e5ff;
+    box-shadow: inset 2px 0 #00e5ff;
+}
+
+menu menuitem:disabled,
+.menu menuitem:disabled,
+.context-menu menuitem:disabled {
+    color: #2e5a63;
+}
+
+menu menuitem accelerator,
+.menu menuitem accelerator {
+    color: #5f97a3;
+}
+
+menu menuitem arrow,
+menu menuitem check,
+menu menuitem radio {
+    color: #5f97a3;
+}
+
+menu menuitem:hover arrow,
+menu menuitem:hover check,
+menu menuitem:hover radio {
+    color: #00e5ff;
+}
+
+menu separator,
+.menu separator,
+.context-menu separator {
+    background-color: #0b3a44;
+    margin: 4px 0;
+}
+
+.csd.popup decoration,
+menu decoration {
+    border-radius: 0;
+    box-shadow: 0 0 0 1px #0b3a44, 0 4px 14px rgba(0, 229, 255, 0.12);
+}

@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# facet: start and drive the facet desktop.
+#
+# Works from a git checkout (bin/facet next to shell/ and hypr/) and from an
+# install (bin/facet with share/facet/{shell,hypr}).
+set -euo pipefail
+
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [[ -d "$here/../shell" ]]; then
+    share="$(cd "$here/.." && pwd)"
+else
+    share="$(cd "$here/../share/facet" && pwd)"
+fi
+
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/facet"
+path_file="$state_dir/shell-path"
+# Logs live outside the runtime dir so they survive a reboot.
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
+
+usage() {
+    cat <<EOF
+usage: facet <command> [args]
+
+  session          start Hyprland with the facet config (used by the login session)
+  run [DIR]        (re)start the shell from DIR (default: $share/shell)
+  dev [DIR]        like run, but from a checkout; edits to its QML reload live
+                   (default: ./shell if present)
+  restart          restart the shell from the directory it last ran from
+  kill             stop the shell
+  ipc ARGS...      forward to 'quickshell ipc' for the running shell,
+                   e.g. 'facet ipc call launcher toggle'
+  log              follow the running shell's log
+EOF
+}
+
+current_path() {
+    if [[ -f "$path_file" ]]; then cat "$path_file"; else echo "$share/shell"; fi
+}
+
+stop_shell() {
+    local p
+    p="$(current_path)"
+    quickshell kill -p "$p" >/dev/null 2>&1 || true
+}
+
+start_shell() {
+    local dir
+    dir="$(readlink -f "$1")"
+    if [[ ! -f "$dir/shell.qml" ]]; then
+        echo "facet: no shell.qml in $dir" >&2
+        exit 1
+    fi
+    stop_shell
+    mkdir -p "$state_dir" "$log_dir"
+    # Use GNOME's icon theme so app icons look the same in both sessions.
+    if [[ -z "${QS_ICON_THEME:-}" ]]; then
+        QS_ICON_THEME="$(dconf read /org/gnome/desktop/interface/icon-theme 2>/dev/null | tr -d "'")"
+        export QS_ICON_THEME="${QS_ICON_THEME:-Adwaita}"
+    fi
+    echo "$dir" > "$path_file"
+    setsid -f quickshell -p "$dir" > "$log_dir/shell.log" 2>&1 < /dev/null
+    echo "facet: shell running from $dir"
+}
+
+# Writes a "Facet" GTK theme into the user's data dir: the GNOME GTK theme
+# (imported by absolute path, so its relative assets still resolve) followed by
+# facet's menu styling from gtk/. The Facet session selects it with GTK_THEME, so
+# GNOME keeps its own theme.
+make_gtk_theme() {
+    local data_home="${XDG_DATA_HOME:-$HOME/.local/share}" base v dir css
+    base="$(dconf read /org/gnome/desktop/interface/gtk-theme 2>/dev/null | tr -d "'")"
+    local -a dirs=("$data_home/themes" "$HOME/.themes" "$HOME/.nix-profile/share/themes")
+    IFS=: read -r -a data_dirs <<< "${XDG_DATA_DIRS:-/run/current-system/sw/share}"
+    for dir in "${data_dirs[@]}"; do dirs+=("$dir/themes"); done
+    for v in 3 4; do
+        css=""
+        for dir in "${dirs[@]}"; do
+            if [[ -n "$base" && -f "$dir/$base/gtk-$v.0/gtk.css" ]]; then
+                css="$(readlink -f "$dir/$base/gtk-$v.0/gtk.css")"
+                break
+            fi
+        done
+        mkdir -p "$data_home/themes/Facet/gtk-$v.0"
+        {
+            if [[ -n "$css" ]]; then
+                echo "@import url(\"file://$css\");"
+            elif [[ $v == 3 ]]; then
+                echo '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");'
+            else
+                echo '@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");'
+            fi
+            cat "$share/gtk/menus-gtk$v.css"
+        } > "$data_home/themes/Facet/gtk-$v.0/gtk.css"
+    done
+    export GTK_THEME=Facet
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+    session)
+        rm -f "$path_file"
+        # Hyprland logs under $XDG_RUNTIME_DIR, which is gone after a reboot. Keep the
+        # last session's logs in the state dir so a failed login can be diagnosed.
+        mkdir -p "$log_dir"
+        # Cosmetic setup must never stop the session from starting.
+        make_gtk_theme || echo "facet: could not write the GTK theme" >&2
+        # The facet pointer, for Hyprland and the apps it starts.
+        export XCURSOR_THEME=Facet-cursors XCURSOR_SIZE=24
+        # GTK 4 apps ignore GTK_THEME's menus because the user CSS outranks themes;
+        # the user CSS imports this file instead, which exists only during a session.
+        # Written fresh: a copy of the read-only store file left by a session that
+        # was cut short (e.g. by a reboot) could not be overwritten.
+        { rm -f "$log_dir/gtk4-menus.css" && install -m 0644 "$share/gtk/menus-gtk4.css" "$log_dir/gtk4-menus.css"; } ||
+            echo "facet: could not write GTK 4 menu styling" >&2
+        status=0
+        start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
+        rm -f "$log_dir/gtk4-menus.css"
+        latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"
+        if [[ -n "$latest" && -f "$latest/hyprland.log" ]]; then
+            cp "$latest/hyprland.log" "$log_dir/hyprland.log"
+        fi
+        exit "$status"
+        ;;
+    run)
+        start_shell "${1:-$share/shell}"
+        ;;
+    dev)
+        if [[ $# -gt 0 ]]; then
+            start_shell "$1"
+        elif [[ -f ./shell/shell.qml ]]; then
+            start_shell ./shell
+        elif [[ -f ./shell.qml ]]; then
+            start_shell .
+        else
+            echo "facet: run 'facet dev' from a facet checkout or pass its shell/ directory" >&2
+            exit 1
+        fi
+        ;;
+    restart)
+        start_shell "$(current_path)"
+        ;;
+    kill)
+        stop_shell
+        rm -f "$path_file"
+        ;;
+    ipc)
+        exec quickshell ipc -p "$(current_path)" "$@"
+        ;;
+    log)
+        exec quickshell log -f -p "$(current_path)"
+        ;;
+    help | -h | --help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,308 @@
+-- facet: Hyprland configuration (Lua config, Hyprland 0.55+).
+-- Colors and gaps mirror shell/Theme.qml; change both together.
+-- Machine-specific settings (monitors, input devices, extra window rules)
+-- belong in ~/.config/facet/local.lua, which is loaded last if it exists.
+--
+-- Window management follows GNOME rather than Hyprland's tiling defaults: one
+-- workspace, floating windows with title bars, Super+arrows to maximize and snap
+-- halves, Alt+Tab to switch, and a minimize that the overview can undo.
+
+local terminal = "terminator"
+local mainMod = "SUPER"
+
+-- Palette (see shell/Theme.qml).
+local cyan     = "rgba(00e5ffff)"
+local cyanDim  = "rgba(0a3a44ff)"
+local barBlack = "rgba(020608ee)"
+
+-- Height of the shell's top bar plus its margins (Theme.gap + Theme.barHeight),
+-- which the half-screen snaps keep clear of.
+local barReserve = 44
+-- Height of the hyprbars title bar, which sits above a window's own area.
+local titleBarHeight = 28
+
+-- Apps that draw their own title bar and buttons (GTK4/libadwaita, Chromium and
+-- Electron) get no hyprbars bar, or they would have two. Entries are exact window
+-- classes, or prefixes when they end in ".*".
+local ownTitleBar = { "org.gnome.*", "com.github.PintaProject.Pinta", "google-chrome", "chromium.*", "code", "Code" }
+
+local function drawsOwnTitleBar(class)
+    for _, c in ipairs(ownTitleBar) do
+        if c:sub(-2) == ".*" then
+            if class:sub(1, #c - 2) == c:sub(1, -3) then return true end
+        elseif class == c then
+            return true
+        end
+    end
+    return false
+end
+
+local function ownTitleBarRegex()
+    local alternatives = {}
+    for _, c in ipairs(ownTitleBar) do
+        local prefix = c:sub(-2) == ".*"
+        local literal = (prefix and c:sub(1, -3) or c):gsub("%.", "\\.")
+        table.insert(alternatives, literal .. (prefix and ".*" or ""))
+    end
+    return "^(" .. table.concat(alternatives, "|") .. ")$"
+end
+
+hl.monitor({
+    output   = "",
+    mode     = "preferred",
+    position = "auto",
+    -- GNOME runs this panel at 100%; Hyprland's "auto" picks 150%, which makes
+    -- every app larger than on GNOME.
+    scale    = 1,
+})
+
+-- The facet pointer (cursor/make_cursor.py); other shapes come from Adwaita.
+hl.env("XCURSOR_THEME", "Facet-cursors")
+hl.env("XCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_SIZE", "24")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("GDK_BACKEND", "wayland,x11")
+hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
+
+hl.on("hyprland.start", function()
+    hl.exec_cmd("hyprctl setcursor Facet-cursors 24")
+    hl.exec_cmd("facet run")
+end)
+
+hl.config({
+    general = {
+        gaps_in  = 5,
+        gaps_out = 10,
+        border_size = 1,
+        col = {
+            active_border   = cyan,
+            inactive_border = cyanDim,
+        },
+        resize_on_border = true,
+        extend_border_grab_area = 12,
+        hover_icon_on_border = true,
+        layout = "dwindle",
+        -- Floating windows snap to screen edges and to each other when dragged.
+        snap = {
+            enabled = true,
+            window_gap = 12,
+            monitor_gap = 16,
+        },
+    },
+
+    decoration = {
+        rounding = 6,
+        active_opacity   = 1.0,
+        inactive_opacity = 0.96,
+        -- A cyan glow around the focused window; inactive windows cast none.
+        shadow = {
+            enabled = true,
+            range = 14,
+            render_power = 2,
+            color = 0x4400e5ff,
+            color_inactive = 0x00000000,
+        },
+        blur = {
+            enabled  = true,
+            size     = 6,
+            passes   = 3,
+            noise    = 0.02,
+            contrast = 1.0,
+            vibrancy = 0.1,
+        },
+    },
+
+    animations = {
+        enabled = true,
+    },
+
+    dwindle = {
+        preserve_split = true,
+    },
+
+    misc = {
+        force_default_wallpaper = 0,
+        disable_hyprland_logo   = true,
+        disable_splash_rendering = true,
+    },
+
+    ecosystem = {
+        no_update_news  = true,
+        no_donation_nag = true,
+    },
+
+    input = {
+        kb_layout    = "us",
+        -- GNOME-style click-to-focus: hovering and scrolling reach the window
+        -- under the pointer, but keyboard focus only moves on click. With
+        -- Hyprland's default (1), merely passing over a background window gave
+        -- it keyboard focus without raising it.
+        follow_mouse = 2,
+        touchpad = {
+            natural_scroll = true,
+        },
+    },
+})
+
+-- Short, decisive motion: windows slide, nothing bounces.
+hl.curve("snap",   { type = "bezier", points = { {0.2, 1},  {0.3, 1}  } })
+hl.curve("linear", { type = "bezier", points = { {0, 0},    {1, 1}    } })
+
+hl.animation({ leaf = "global",     enabled = true, speed = 5,   bezier = "snap" })
+hl.animation({ leaf = "windowsIn",  enabled = true, speed = 3.5, bezier = "snap",   style = "popin 92%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 2,   bezier = "linear", style = "popin 92%" })
+hl.animation({ leaf = "border",     enabled = true, speed = 4,   bezier = "snap" })
+hl.animation({ leaf = "fade",       enabled = true, speed = 3,   bezier = "snap" })
+hl.animation({ leaf = "layersIn",   enabled = true, speed = 3,   bezier = "snap",   style = "fade" })
+hl.animation({ leaf = "layersOut",  enabled = true, speed = 1.5, bezier = "linear", style = "fade" })
+hl.animation({ leaf = "specialWorkspace", enabled = false })
+
+-- Blur behind the translucent shell surfaces; ignore_alpha keeps the
+-- transparent cut corners from being blurred into a rectangle.
+for _, ns in ipairs({ "facet-bar", "facet-launcher", "facet-overview", "facet-notifications" }) do
+    hl.layer_rule({
+        name  = "blur-" .. ns,
+        match = { namespace = ns },
+        blur  = true,
+        ignore_alpha = 0.3,
+    })
+end
+
+-- Every window floats and opens centered, as on GNOME.
+hl.window_rule({
+    name   = "float-everything",
+    match  = { class = ".*" },
+    float  = true,
+    center = true,
+})
+
+hl.window_rule({
+    name  = "suppress-maximize-events",
+    match = { class = ".*" },
+    suppress_event = "maximize",
+})
+
+-- Plugins, whose paths the session exports (unset: that feature is absent):
+--   FACET_HYPRBARS  title bars for apps that don't draw their own
+--   FACET_CSD       lets apps with their own title bar move/resize their windows,
+--                   which stock Hyprland doesn't implement (plugin/ in this repo)
+for _, var in ipairs({ "FACET_HYPRBARS", "FACET_CSD" }) do
+    local path = os.getenv(var)
+    if path and path ~= "" then
+        hl.plugin.load(path)
+    end
+end
+
+-- The plugin's options and Lua API exist only once it has loaded.
+if hl.plugin.hyprbars then
+    local dispatch = function(lua) return "hyprctl dispatch '" .. lua .. "'" end
+
+    hl.config({
+        plugin = {
+            hyprbars = {
+                bar_height = 28,
+                bar_color = barBlack,
+                ["col.text"] = "rgba(bdf8ffff)",
+                bar_text_font = "Space Grotesk",
+                bar_text_size = 10,
+                bar_text_align = "left",
+                bar_padding = 12,
+                bar_button_padding = 8,
+                bar_part_of_window = true,
+                bar_precedence_over_border = true,
+                bar_blur = true,
+                inactive_button_color = "rgba(1a2a30ff)",
+                on_double_click = dispatch('hl.dsp.window.fullscreen({ mode = "maximized" })'),
+            },
+        },
+    })
+
+    -- Buttons are added right to left; GNOME's order is minimize, maximize, close.
+    hl.plugin.hyprbars.add_button({
+        bg_color = "rgba(ff3d6eff)", fg_color = "rgba(020608ff)", size = 12, icon = "×",
+        action = dispatch("hl.dsp.window.close()"),
+    })
+    hl.plugin.hyprbars.add_button({
+        bg_color = cyan, fg_color = "rgba(020608ff)", size = 12, icon = "□",
+        action = dispatch('hl.dsp.window.fullscreen({ mode = "maximized" })'),
+    })
+    hl.plugin.hyprbars.add_button({
+        bg_color = "rgba(1f7f8cff)", fg_color = "rgba(020608ff)", size = 12, icon = "–",
+        action = dispatch('hl.dsp.window.move({ workspace = "special:minimized", follow = false })'),
+    })
+
+    hl.window_rule({
+        name  = "own-title-bar",
+        match = { class = ownTitleBarRegex() },
+        ["hyprbars:no_bar"] = true,
+    })
+end
+
+-- Half-screen snapping, like GNOME's Super+Left/Right.
+local function snap(side)
+    return function()
+        local m = hl.get_active_monitor()
+        local win = hl.get_active_window()
+        if not m or not win then return end
+        -- Window positions exclude the hyprbars title bar above them, so leave
+        -- room for it or it ends up under the shell's top bar.
+        local bar = (hl.plugin.hyprbars and not drawsOwnTitleBar(win.class or "")) and titleBarHeight or 0
+        local gap = 10
+        local top = m.y + barReserve + gap + bar
+        local h = m.height - barReserve - 2 * gap - bar
+        local w = math.floor((m.width - 3 * gap) / 2)
+        local x = side == "left" and (m.x + gap) or (m.x + 2 * gap + w)
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))
+        hl.dispatch(hl.dsp.window.resize({ x = w, y = h }))
+        hl.dispatch(hl.dsp.window.move({ x = x, y = top }))
+    end
+end
+
+local overview = "facet ipc call overview toggle"
+
+hl.bind(mainMod .. " + Return",      hl.dsp.exec_cmd(terminal))
+-- Tapping Super alone opens the overview, like GNOME's Activities.
+hl.bind(mainMod .. " + Super_L",     hl.dsp.exec_cmd(overview), { release = true })
+hl.bind(mainMod .. " + TAB",         hl.dsp.exec_cmd(overview))
+hl.bind(mainMod .. " + SPACE",       hl.dsp.exec_cmd("facet ipc call launcher toggle"))
+hl.bind(mainMod .. " + Q",           hl.dsp.window.close())
+hl.bind("ALT + F4",                  hl.dsp.window.close())
+hl.bind(mainMod .. " + L",           hl.dsp.exec_cmd("facet ipc call lock lock"))
+hl.bind(mainMod .. " + SHIFT + E",   hl.dsp.exit())
+hl.bind(mainMod .. " + SHIFT + R",   hl.dsp.exec_cmd("facet restart"))
+hl.bind(mainMod .. " + F",           hl.dsp.window.fullscreen())
+
+hl.bind(mainMod .. " + up",    hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+hl.bind(mainMod .. " + down",  hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))
+hl.bind(mainMod .. " + left",  snap("left"))
+hl.bind(mainMod .. " + right", snap("right"))
+hl.bind(mainMod .. " + H",     hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
+
+-- Alt+Tab cycles windows and raises the one it lands on.
+hl.bind("ALT + TAB", function()
+    hl.dispatch(hl.dsp.window.cycle_next({ next = true }))
+    hl.dispatch(hl.dsp.window.bring_to_top())
+end)
+hl.bind("ALT + SHIFT + TAB", function()
+    hl.dispatch(hl.dsp.window.cycle_next({ next = false }))
+    hl.dispatch(hl.dsp.window.bring_to_top())
+end)
+
+hl.bind(mainMod .. " + mouse:272",  hl.dsp.window.drag(),   { mouse = true })
+hl.bind(mainMod .. " + mouse:273",  hl.dsp.window.resize(), { mouse = true })
+
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
+hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl set 5%+"),                          { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"),                          { locked = true, repeating = true })
+
+local home = os.getenv("HOME")
+if home then
+    local path = home .. "/.config/facet/local.lua"
+    local f = io.open(path, "r")
+    if f then
+        f:close()
+        dofile(path)
+    end
+end

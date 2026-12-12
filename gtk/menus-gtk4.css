@@ -1,0 +1,37 @@
+/* facet: GTK 4 menus (popover menus), near-black with cyan hover.
+ * Appended after an import of the GNOME GTK theme by `facet session`. */
+
+/* As specific as the GTK themes' own popover rules (e.g. Nordic's), so these win. */
+popover.menu > contents,
+popover.menu > arrow,
+popover.menu.background > contents,
+popover.menu.background > arrow {
+    background-color: #03080a;
+    color: #d6fbff;
+    border: 1px solid #0b3a44;
+    box-shadow: 0 4px 14px rgba(0, 229, 255, 0.12);
+}
+
+popover.menu modelbutton {
+    color: #d6fbff;
+    background-color: transparent;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+    background-color: #003c48;
+    color: #00e5ff;
+    box-shadow: inset 2px 0 #00e5ff;
+}
+
+popover.menu modelbutton:disabled {
+    color: #2e5a63;
+}
+
+popover.menu modelbutton accelerator {
+    color: #5f97a3;
+}
+
+popover.menu separator {
+    background-color: #0b3a44;
+}
