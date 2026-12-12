@@ -1,11 +1,16 @@
 // facet-csd: let apps that draw their own title bar (GTK4/libadwaita, Chromium,
-// Electron) move and resize their windows, as they can on GNOME.
+// Electron) move, resize and minimize their windows, as they can on GNOME.
 //
 // Those apps ask the compositor to start an interactive move or resize with the
 // xdg_toplevel.move / .resize requests when their header or edge is dragged.
 // Hyprland 0.55 installs no handler for either request, so the drags do nothing.
 // This plugin installs handlers that start Hyprland's own mouse drag (the same one
 // Super+drag uses) and end it when the mouse button is released.
+//
+// Their minimize button sends xdg_toplevel.set_minimized, which Hyprland records
+// but otherwise ignores (it has no minimized state). The plugin moves the window
+// to the hidden special:minimized workspace instead, like facet's own minimize
+// button and Super+H; the overview brings it back.
 
 #define WLR_USE_UNSTABLE
 
@@ -61,6 +66,13 @@ static void hookWindow(PHLWINDOW window) {
 
     resource->setMove([](CXdgToplevel*, wl_resource*, uint32_t) { beginDrag(MBIND_MOVE); });
     resource->setResize([](CXdgToplevel*, wl_resource*, uint32_t, xdgToplevelResizeEdge) { beginDrag(MBIND_RESIZE); });
+    resource->setSetMinimized([weak = PHLWINDOWREF{window}](CXdgToplevel*) {
+        const auto w = weak.lock();
+        if (!w)
+            return;
+        HyprlandAPI::invokeHyprctlCommand(
+            "dispatch", std::format("hl.dsp.window.move({{ workspace = \"special:minimized\", follow = false, window = \"address:0x{:x}\" }})", (uintptr_t)w.get()));
+    });
 }
 
 static void unhookWindow(PHLWINDOW window) {
@@ -70,6 +82,7 @@ static void unhookWindow(PHLWINDOW window) {
 
     resource->setMove(nullptr);
     resource->setResize(nullptr);
+    resource->setSetMinimized(nullptr);
 }
 
 APICALL EXPORT std::string PLUGIN_API_VERSION() {
@@ -99,7 +112,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (auto& window : g_pCompositor->m_windows)
         hookWindow(window);
 
-    return {"facet-csd", "Move and resize windows from client-side title bars and edges.", "facet", "1.0"};
+    return {"facet-csd", "Move, resize and minimize windows from client-side title bars.", "facet", "1.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

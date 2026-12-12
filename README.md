@@ -29,7 +29,8 @@ windows with title bars, and an overview of every window.
   Chrome, VS Code) ask the compositor to move or resize them (`xdg_toplevel.move` /
   `.resize`), which Hyprland 0.55 doesn't implement; the `facet-csd` plugin in
   `plugin/` handles those requests with Hyprland's own drag. Super + drag works on
-  any window.
+  any window. The plugin also turns those apps' minimize button
+  (`xdg_toplevel.set_minimized`, which Hyprland ignores) into facet's minimize.
 - **Menus:** near-black with cyan hover, in Facet only. For GTK 3, `facet session`
   writes a `Facet` GTK theme (your GNOME GTK theme plus `gtk/menus-gtk3.css`) and
   selects it with `GTK_THEME`. GTK 4 ignores theme overrides when the user CSS imports

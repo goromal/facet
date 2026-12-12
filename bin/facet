@@ -104,12 +104,16 @@ case "$cmd" in
         # Hyprland logs under $XDG_RUNTIME_DIR, which is gone after a reboot. Keep the
         # last session's logs in the state dir so a failed login can be diagnosed.
         mkdir -p "$log_dir"
-        make_gtk_theme
+        # Cosmetic setup must never stop the session from starting.
+        make_gtk_theme || echo "facet: could not write the GTK theme" >&2
         # The facet pointer, for Hyprland and the apps it starts.
         export XCURSOR_THEME=Facet-cursors XCURSOR_SIZE=24
         # GTK 4 apps ignore GTK_THEME's menus because the user CSS outranks themes;
         # the user CSS imports this file instead, which exists only during a session.
-        cp "$share/gtk/menus-gtk4.css" "$log_dir/gtk4-menus.css"
+        # Written fresh: a copy of the read-only store file left by a session that
+        # was cut short (e.g. by a reboot) could not be overwritten.
+        { rm -f "$log_dir/gtk4-menus.css" && install -m 0644 "$share/gtk/menus-gtk4.css" "$log_dir/gtk4-menus.css"; } ||
+            echo "facet: could not write GTK 4 menu styling" >&2
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
         rm -f "$log_dir/gtk4-menus.css"
