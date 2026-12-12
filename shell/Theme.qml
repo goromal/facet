@@ -5,21 +5,22 @@ import Quickshell
 
 // Every color, font and metric the shell uses. Tune the look here first.
 Singleton {
-    // Near-black surfaces separated by hairlines rather than shadows.
-    readonly property color bg: "#08090c"
-    readonly property color surface: "#0f1116"
-    readonly property color surfaceHi: "#171a21"
-    readonly property color line: "#252932"
-    readonly property color lineHi: "#3a3f4b"
+    // Tron: black surfaces, cyan light. Hyprland's borders and title bars use the
+    // same values (hypr/hyprland.lua).
+    readonly property color bg: "#000000"
+    readonly property color surface: "#02070a"
+    readonly property color surfaceHi: "#06161c"
+    readonly property color line: "#0b3a44"
+    readonly property color lineHi: "#13707e"
 
-    readonly property color text: "#dde0e7"
-    readonly property color muted: "#6d7383"
-    readonly property color faint: "#3b404c"
+    readonly property color text: "#d6fbff"
+    readonly property color muted: "#5f97a3"
+    readonly property color faint: "#1c4650"
 
-    // One cold accent; one warm color reserved for things that need attention.
-    readonly property color accent: "#7cc4ff"
-    readonly property color accentDim: "#24435e"
-    readonly property color alert: "#ff6a4d"
+    // One electric accent; one warm color reserved for things that need attention.
+    readonly property color accent: "#00e5ff"
+    readonly property color accentDim: "#003c48"
+    readonly property color alert: "#ff3d6e"
 
     readonly property string sans: "Space Grotesk"
     readonly property string mono: "JetBrains Mono"

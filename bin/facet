@@ -52,6 +52,11 @@ start_shell() {
     fi
     stop_shell
     mkdir -p "$state_dir" "$log_dir"
+    # Use GNOME's icon theme so app icons look the same in both sessions.
+    if [[ -z "${QS_ICON_THEME:-}" ]]; then
+        QS_ICON_THEME="$(dconf read /org/gnome/desktop/interface/icon-theme 2>/dev/null | tr -d "'")"
+        export QS_ICON_THEME="${QS_ICON_THEME:-Adwaita}"
+    fi
     echo "$dir" > "$path_file"
     setsid -f quickshell -p "$dir" > "$log_dir/shell.log" 2>&1 < /dev/null
     echo "facet: shell running from $dir"

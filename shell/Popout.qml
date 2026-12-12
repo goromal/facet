@@ -32,18 +32,10 @@ PopupWindow {
     implicitHeight: body.implicitHeight + 36
     onVisibleChanged: if (!visible) closedAt = Date.now()
 
-    ChamferRect {
+    NeonPanel {
         anchors.fill: parent
-        fill: Theme.alpha(Theme.surface, 0.97)
-        stroke: Theme.lineHi
+        fill: Theme.alpha(Theme.bg, 0.96)
         cut: 12
-    }
-
-    Rectangle {
-        x: 12 + 8
-        width: 40
-        height: 2
-        color: Theme.accent
     }
 
     Column {

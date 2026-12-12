@@ -9,12 +9,19 @@ Singleton {
     id: root
 
     property bool launcherOpen: false
+    property bool overviewOpen: false
 
     // Asks the bar on the focused monitor to toggle one of its dropdowns.
     signal panelRequested(string name)
 
     function toggleLauncher() {
+        overviewOpen = false;
         launcherOpen = !launcherOpen;
+    }
+
+    function toggleOverview() {
+        launcherOpen = false;
+        overviewOpen = !overviewOpen;
     }
 
     IpcHandler {

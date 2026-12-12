@@ -1,14 +1,15 @@
 # facet
 
-A dark, geometric desktop built on [Quickshell](https://quickshell.org) and
-[Hyprland](https://hypr.land): chamfered panels, hairline borders, one cold accent and
-sheared meters. It runs as a second login session next to GNOME and shares its
-wallpaper and pinned apps.
+A black-and-cyan, Tron-like desktop built on [Quickshell](https://quickshell.org) and
+[Hyprland](https://hypr.land): chamfered neon panels, glowing window edges and sheared
+meters. It runs as a second login session next to GNOME, shares its wallpaper, pinned
+apps and icon theme, and manages windows the GNOME way: one workspace, floating
+windows with title bars, and an overview of every window.
 
 ## What's on screen
 
-- **Bar, left:** the facet mark (click it to open the launcher), workspace pips, and
-  your GNOME dash favorites (read live from `org.gnome.shell favorite-apps`).
+- **Bar, left:** the facet mark (click it for the overview) and your GNOME dash
+  favorites (read live from `org.gnome.shell favorite-apps`).
 - **Bar, center:** the focused window's title.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
   extension (click for every sensor: CPU, memory, temperatures, fans, voltages,
@@ -18,6 +19,13 @@ wallpaper and pinned apps.
 - **Desktop:** `~/.background-image`, the same file GNOME shows, cross-faded whenever
   the `wallpaper-regen` timer replaces it. If the file is missing, a procedural
   hexagon pattern with a large clock stands in.
+- **Windows:** everything floats and opens centered. Apps that don't draw their own
+  title bar get one from the hyprbars plugin, with GNOME's minimize / maximize / close
+  buttons; double-click it to maximize. Drag edges to resize. The focused window has a
+  cyan glowing border.
+- **Overview** (tap Super): live thumbnails of every window, minimized ones included.
+  Click a window (or use the arrow keys and Enter) to bring it forward; hover it for a
+  close button. Start typing to search applications instead.
 
 ## Layout
 
@@ -28,11 +36,13 @@ wallpaper and pinned apps.
 | `hypr/hyprland.lua` | Hyprland config (Lua, Hyprland 0.55+). Its colors and gaps mirror `Theme.qml`. |
 | `bin/facet` | CLI that starts the session and drives the shell. |
 
-Shell components: `Wallpaper`, `Bar` (`Mark`, `Workspaces`, `Pinned`, `Vitals`,
-`Tray`, `Status`, `QuickSettings`), `Launcher` and `Notifications`. `Sensors` runs
+Shell components: `Wallpaper`, `Bar` (`Mark`, `Pinned`, `Vitals`, `Tray`, `Status`,
+`QuickSettings`), `Overview`, `Launcher` and `Notifications`. `Apps` and `AppList`
+are the app search shared by the overview and the launcher. `Sensors` runs
 `shell/scripts/sensors.sh`, which prints one JSON line of readings every few seconds.
 `Ui` holds state shared across components and the `panel` IPC target. Primitives:
-`ChamferRect`, `Meter`, `Slider`, `Tile`, `Popout`, `Section`, `StatRow`, `Label`.
+`ChamferRect`, `NeonPanel`, `Meter`, `Slider`, `Tile`, `Popout`, `Section`, `StatRow`,
+`Label`.
 
 ## Running
 
@@ -40,8 +50,16 @@ On NixOS via anixpkgs, enable `machines.features.quickshellDesktop` and pick
 **Facet** at the login screen. The session runs `facet session`, which starts
 Hyprland with `hypr/hyprland.lua`, which runs `facet run` to start the shell.
 
-Machine-specific Hyprland settings (monitor layout, input devices) go in
-`~/.config/facet/local.lua`, which the config loads last if it exists.
+Machine-specific Hyprland settings (monitor layout or scale, input devices) go in
+`~/.config/facet/local.lua`, which the config loads last if it exists. If an app ends
+up with two title bars (its own plus facet's), add a rule there:
+
+```lua
+hl.window_rule({ name = "my-app-own-bar", match = { class = "^my-app$" }, ["hyprbars:no_bar"] = true })
+```
+
+The session gets the hyprbars plugin path from `FACET_HYPRBARS` (set by the anixpkgs
+package); without it windows have no server-side title bars.
 
 After the feature is first enabled, **reboot before choosing Facet**. A deploy doesn't
 restart GDM (that would end your current session), and the running GDM can list the
@@ -77,14 +95,17 @@ Hyprland --verify-config --config hypr/hyprland.lua
 
 | Key | Action |
 | --- | --- |
-| `Super` (tap) / `Super + Space` | Launcher (also: click the mark, or right-click the desktop) |
+| `Super` (tap) / `Super + Tab` | Overview (also: click the mark) |
+| `Super + Space` | Launcher (also: right-click the desktop) |
+| `Alt + Tab` / `Alt + Shift + Tab` | Switch windows |
+| `Super + Up` / `Super + Down` | Maximize / restore |
+| `Super + Left` / `Super + Right` | Fill the left / right half |
+| `Super + H` | Minimize (restore it from the overview) |
+| `Super + Q` / `Alt + F4` | Close window |
+| `Super + F` | Fullscreen |
 | `Super + Return` | Terminal |
-| `Super + Q` | Close window |
-| `Super + 1..0` / `Super + Shift + 1..0` | Go to / move window to workspace |
-| `Super + V` / `Super + F` | Toggle floating / fullscreen |
 | `Super + Shift + R` | Restart the shell |
 | `Super + Shift + E` | Exit Hyprland |
 
-Clicking a workspace pip focuses it, scrolling over the pips cycles workspaces, and
-scrolling over the volume meter changes the volume. The bar dropdowns can also be
+Scrolling over the volume meter changes the volume. The bar dropdowns can also be
 toggled with `facet ipc call panel toggle quick` or `... toggle vitals`.

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 
-// The floating top bar: mark and workspaces, active window title, tray and status.
+// The floating top bar: mark and pinned apps, focused window title, vitals, tray and status.
 PanelWindow {
     id: root
 
@@ -35,22 +35,13 @@ PanelWindow {
         }
     }
 
-    ChamferRect {
+    NeonPanel {
         anchors.fill: parent
-        fill: Theme.alpha(Theme.surface, 0.82)
-        stroke: Theme.line
-    }
-
-    // A short accent tick along the top edge, offset past the cut corner.
-    Rectangle {
-        x: Theme.cut + 6
-        y: 0
-        width: 36
-        height: 2
-        color: Theme.accent
     }
 
     Row {
+        id: left
+
         anchors {
             left: parent.left
             leftMargin: Theme.cut + 10
@@ -58,25 +49,20 @@ PanelWindow {
         }
         spacing: 14
 
-        // The mark opens the launcher, like GNOME's Activities corner.
+        // The mark opens the overview, like GNOME's Activities corner.
         MouseArea {
             anchors.verticalCenter: parent.verticalCenter
             width: 22
             height: Theme.barHeight
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Ui.toggleLauncher()
+            onClicked: Ui.toggleOverview()
 
             Mark {
                 anchors.centerIn: parent
                 size: 14
-                color: parent.containsMouse || Ui.launcherOpen ? Theme.text : Theme.accent
+                color: parent.containsMouse || Ui.overviewOpen ? Theme.text : Theme.accent
             }
-        }
-
-        Workspaces {
-            anchors.verticalCenter: parent.verticalCenter
-            monitor: root.monitor
         }
 
         Rectangle {
@@ -91,9 +77,15 @@ PanelWindow {
         }
     }
 
+    // The title gets whatever room the left and right groups leave, centered on
+    // the bar when it fits and elided rather than overlapping either side.
     Label {
-        anchors.centerIn: parent
-        width: Math.min(implicitWidth, parent.width * 0.25)
+        readonly property real room: right.x - left.x - left.width - 48
+
+        x: Math.max(left.x + left.width + 24, Math.min((parent.width - width) / 2, right.x - 24 - width))
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, Math.min(implicitWidth, room))
+        visible: room > 60
         caps: true
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
@@ -106,6 +98,8 @@ PanelWindow {
     }
 
     Row {
+        id: right
+
         anchors {
             right: parent.right
             rightMargin: Theme.cut + 12

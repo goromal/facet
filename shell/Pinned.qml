@@ -40,7 +40,7 @@ Row {
 
             required property var modelData
 
-            width: 26
+            width: 30
             height: Theme.barHeight
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
@@ -48,9 +48,9 @@ Row {
 
             IconImage {
                 anchors.centerIn: parent
-                implicitSize: 16
+                implicitSize: 20
                 source: Quickshell.iconPath(app.modelData.icon, "application-x-executable")
-                opacity: app.containsMouse ? 1 : 0.7
+                opacity: app.containsMouse ? 1 : 0.9
 
                 Behavior on opacity { NumberAnimation { duration: Theme.fast } }
             }
@@ -58,7 +58,7 @@ Row {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 4
+                anchors.bottomMargin: 3
                 width: app.containsMouse ? 14 : 0
                 height: 2
                 color: Theme.accent

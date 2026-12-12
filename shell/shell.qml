@@ -17,5 +17,7 @@ ShellRoot {
 
     Launcher {}
 
+    Overview {}
+
     Notifications {}
 }
