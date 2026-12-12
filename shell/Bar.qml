@@ -25,6 +25,16 @@ PanelWindow {
     }
     WlrLayershell.namespace: "facet-bar"
 
+    Connections {
+        target: Ui
+
+        function onPanelRequested(name) {
+            if (!root.monitor?.focused) return;
+            if (name === "quick") quick.toggle();
+            else if (name === "vitals") vitals.toggle();
+        }
+    }
+
     ChamferRect {
         anchors.fill: parent
         fill: Theme.alpha(Theme.surface, 0.82)
@@ -48,20 +58,42 @@ PanelWindow {
         }
         spacing: 14
 
-        Mark {
+        // The mark opens the launcher, like GNOME's Activities corner.
+        MouseArea {
             anchors.verticalCenter: parent.verticalCenter
-            size: 14
+            width: 22
+            height: Theme.barHeight
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Ui.toggleLauncher()
+
+            Mark {
+                anchors.centerIn: parent
+                size: 14
+                color: parent.containsMouse || Ui.launcherOpen ? Theme.text : Theme.accent
+            }
         }
 
         Workspaces {
             anchors.verticalCenter: parent.verticalCenter
             monitor: root.monitor
         }
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 14
+            color: Theme.line
+        }
+
+        Pinned {
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 
     Label {
         anchors.centerIn: parent
-        width: Math.min(implicitWidth, parent.width * 0.4)
+        width: Math.min(implicitWidth, parent.width * 0.25)
         caps: true
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
@@ -81,13 +113,45 @@ PanelWindow {
         }
         spacing: 18
 
+        Vitals {
+            id: vitals
+
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 14
+            color: Theme.line
+        }
+
         Tray {
             anchors.verticalCenter: parent.verticalCenter
             window: root
         }
 
-        Status {
+        // Volume, battery and clock; clicking opens quick settings.
+        MouseArea {
+            id: statusArea
+
             anchors.verticalCenter: parent.verticalCenter
+            width: status.implicitWidth
+            height: Theme.barHeight
+            cursorShape: Qt.PointingHandCursor
+            onClicked: quick.toggle()
+
+            Status {
+                id: status
+
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            QuickSettings {
+                id: quick
+
+                anchorItem: statusArea
+            }
         }
     }
 }

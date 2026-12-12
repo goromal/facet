@@ -14,6 +14,8 @@ fi
 
 state_dir="${XDG_RUNTIME_DIR:-/tmp}/facet"
 path_file="$state_dir/shell-path"
+# Logs live outside the runtime dir so they survive a reboot.
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
 
 usage() {
     cat <<EOF
@@ -49,9 +51,9 @@ start_shell() {
         exit 1
     fi
     stop_shell
-    mkdir -p "$state_dir"
+    mkdir -p "$state_dir" "$log_dir"
     echo "$dir" > "$path_file"
-    quickshell -d -p "$dir"
+    setsid -f quickshell -p "$dir" > "$log_dir/shell.log" 2>&1 < /dev/null
     echo "facet: shell running from $dir"
 }
 
@@ -63,7 +65,6 @@ case "$cmd" in
         rm -f "$path_file"
         # Hyprland logs under $XDG_RUNTIME_DIR, which is gone after a reboot. Keep the
         # last session's logs in the state dir so a failed login can be diagnosed.
-        log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
         mkdir -p "$log_dir"
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?

@@ -9,7 +9,7 @@ import Quickshell.Widgets
 PanelWindow {
     id: root
 
-    property bool open: false
+    readonly property bool open: Ui.launcherOpen
     property string query: ""
 
     readonly property var apps: {
@@ -30,20 +30,23 @@ PanelWindow {
         return scored.map(s => s.entry);
     }
 
-    function toggle() {
-        open = !open;
+    function close() {
+        Ui.launcherOpen = false;
+    }
+
+    function launch(entry) {
+        if (!entry) return;
+        entry.execute();
+        close();
+    }
+
+    onOpenChanged: {
         if (open) {
             query = "";
             search.text = "";
             list.currentIndex = 0;
             search.forceActiveFocus();
         }
-    }
-
-    function launch(entry) {
-        if (!entry) return;
-        entry.execute();
-        open = false;
     }
 
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
@@ -64,7 +67,7 @@ PanelWindow {
         target: "launcher"
 
         function toggle(): void {
-            root.toggle();
+            Ui.toggleLauncher();
         }
     }
 
@@ -74,7 +77,7 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: root.open = false
+            onClicked: root.close()
         }
     }
 
@@ -133,7 +136,7 @@ PanelWindow {
                 list.currentIndex = 0;
             }
 
-            Keys.onEscapePressed: root.open = false
+            Keys.onEscapePressed: root.close()
             Keys.onReturnPressed: root.launch(root.apps[list.currentIndex])
             Keys.onEnterPressed: root.launch(root.apps[list.currentIndex])
             Keys.onDownPressed: list.incrementCurrentIndex()

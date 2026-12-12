@@ -114,6 +114,8 @@ hl.window_rule({
 
 hl.bind(mainMod .. " + Return",      hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SPACE",       hl.dsp.exec_cmd("facet ipc call launcher toggle"))
+-- Tapping Super alone opens the launcher too, like GNOME's Activities.
+hl.bind(mainMod .. " + Super_L",     hl.dsp.exec_cmd("facet ipc call launcher toggle"), { release = true })
 hl.bind(mainMod .. " + Q",           hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + E",   hl.dsp.exit())
 hl.bind(mainMod .. " + SHIFT + R",   hl.dsp.exec_cmd("facet restart"))

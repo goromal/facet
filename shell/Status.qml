@@ -28,14 +28,14 @@ Row {
         precision: SystemClock.Minutes
     }
 
-    // Click to mute, scroll to change volume.
+    // Scroll to change volume.
     MouseArea {
         anchors.verticalCenter: parent.verticalCenter
         width: volume.implicitWidth
         height: Theme.barHeight
         visible: root.sink !== null
-        cursorShape: Qt.PointingHandCursor
-        onClicked: if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+        // Clicks fall through to the bar's quick-settings toggle; only scrolling is handled here.
+        acceptedButtons: Qt.NoButton
         onWheel: event => {
             const audio = root.sink?.audio;
             if (!audio) return;
