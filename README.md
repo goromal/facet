@@ -29,6 +29,14 @@ windows with title bars, and an overview of every window.
 - **Desktop:** `~/.background-image`, the same file GNOME shows, cross-faded whenever
   the `wallpaper-regen` timer replaces it. If the file is missing, a procedural
   hexagon pattern with a large clock stands in.
+- **Drone:** a small quadrotor, drawn in profile as a 3D model, parked on a pad on the
+  desktop. When the pointer is over bare desktop it spins up, takes off and chases the
+  pointer through a PID controller with acceleration and speed limits and a little
+  actuator lag, banking into its acceleration. When the pointer moves onto a window,
+  the bar or a panel, it flies home, lands and spins down. Left-click the desktop to
+  move its pad (saved in `~/.local/state/facet/drone-home.json`). It lives in the
+  wallpaper surface, so it never draws over windows. A parked drone doesn't animate,
+  so it costs nothing.
 - **Windows:** everything floats and opens centered. Apps that don't draw their own
   title bar get one from the hyprbars plugin, with GNOME's minimize / maximize / close
   buttons; double-click it to maximize. Drag edges to resize. The focused window has a
@@ -70,7 +78,7 @@ windows with title bars, and an overview of every window.
 | `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session. |
 | `cursor/` | Generator for the `Facet-cursors` pointer theme (built by the package). |
 
-Shell components: `Wallpaper`, `Bar` (`Mark`, `Pinned`, `Vitals`, `Tray`, `Status`,
+Shell components: `Wallpaper` (with `Drone`), `Bar` (`Mark`, `Pinned`, `Vitals`, `Tray`, `Status`,
 `QuickSettings`), `Overview`, `Launcher` and `Notifications`. `Apps` and `AppList`
 are the app search shared by the overview and the launcher. `Sensors` runs
 `shell/scripts/sensors.sh`, which prints one JSON line of readings every few seconds.

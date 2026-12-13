@@ -196,10 +196,27 @@ PanelWindow {
 
     Layer { id: back }
 
-    // Right-click the desktop to open the launcher.
-    MouseArea {
+    // A drone that follows the pointer while it's over bare desktop. This surface is
+    // the compositor's background layer, so it never draws over windows, and it only
+    // sees the pointer when nothing covers the desktop there.
+    Drone {
+        id: drone
+
         anchors.fill: parent
-        acceptedButtons: Qt.RightButton
-        onClicked: Ui.toggleLauncher()
+        pointer: Qt.point(desktop.mouseX, desktop.mouseY)
+        pointerPresent: desktop.containsMouse
+    }
+
+    // Right-click the desktop to open the launcher; left-click moves the drone's pad.
+    MouseArea {
+        id: desktop
+
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        hoverEnabled: true
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) Ui.toggleLauncher();
+            else drone.setHome(mouse.x, mouse.y);
+        }
     }
 }
