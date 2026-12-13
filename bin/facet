@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# facet: start and drive the facet desktop.
+#
+# Works from a git checkout (bin/facet next to shell/ and hypr/) and from an
+# install (bin/facet with share/facet/{shell,hypr}).
+set -euo pipefail
+
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [[ -d "$here/../shell" ]]; then
+    share="$(cd "$here/.." && pwd)"
+else
+    share="$(cd "$here/../share/facet" && pwd)"
+fi
+
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/facet"
+path_file="$state_dir/shell-path"
+# Logs live outside the runtime dir so they survive a reboot.
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
+
+usage() {
+    cat <<EOF
+usage: facet <command> [args]
+
+  session          start Hyprland with the facet config (used by the login session)
+  run [DIR]        (re)start the shell from DIR (default: $share/shell)
+  dev [DIR]        like run, but from a checkout; edits to its QML reload live
+                   (default: ./shell if present)
+  restart          restart the shell from the directory it last ran from
+  kill             stop the shell
+  ipc ARGS...      forward to 'quickshell ipc' for the running shell,
+                   e.g. 'facet ipc call launcher toggle'
+  log              follow the running shell's log
+  screenshot [area|screen|window]
+                   save a screenshot to ~/Pictures/Screenshots and copy it to the
+                   clipboard: a selected area (default), the monitor under the
+                   pointer, or the focused window
+EOF
+}
+
+current_path() {
+    if [[ -f "$path_file" ]]; then cat "$path_file"; else echo "$share/shell"; fi
+}
+
+stop_shell() {
+    local p
+    p="$(current_path)"
+    quickshell kill -p "$p" >/dev/null 2>&1 || true
+}
+
+start_shell() {
+    local dir
+    dir="$(readlink -f "$1")"
+    if [[ ! -f "$dir/shell.qml" ]]; then
+        echo "facet: no shell.qml in $dir" >&2
+        exit 1
+    fi
+    stop_shell
+    mkdir -p "$state_dir" "$log_dir"
+    # Use GNOME's icon theme so app icons look the same in both sessions.
+    if [[ -z "${QS_ICON_THEME:-}" ]]; then
+        QS_ICON_THEME="$(dconf read /org/gnome/desktop/interface/icon-theme 2>/dev/null | tr -d "'")"
+        export QS_ICON_THEME="${QS_ICON_THEME:-Adwaita}"
+    fi
+    echo "$dir" > "$path_file"
+    setsid -f quickshell -p "$dir" > "$log_dir/shell.log" 2>&1 < /dev/null
+    echo "facet: shell running from $dir"
+}
+
+screenshot() {
+    local mode="${1:-area}" dir file geometry
+    dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
+    mkdir -p "$dir"
+    file="$dir/Screenshot From $(date '+%Y-%m-%d %H-%M-%S').png"
+    case "$mode" in
+        area)
+            # Escape cancels the selection.
+            geometry="$(slurp -b 00000066 -c 00e5ffff -s 00e5ff1a -w 2)" || exit 0
+            grim -g "$geometry" "$file"
+            ;;
+        screen)
+            grim -o "$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')" "$file"
+            ;;
+        window)
+            geometry="$(hyprctl activewindow -j | jq -r 'select(.size) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')"
+            [[ -n "$geometry" ]] || { echo "facet: no focused window" >&2; exit 1; }
+            grim -g "$geometry" "$file"
+            ;;
+        *)
+            usage >&2
+            exit 1
+            ;;
+    esac
+    wl-copy --type image/png < "$file"
+    notify-send -a Screenshot -i "$file" "Screenshot captured" \
+        "Saved to Pictures/Screenshots and copied to the clipboard." || true
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+    session)
+        rm -f "$path_file"
+        # Hyprland logs under $XDG_RUNTIME_DIR, which is gone after a reboot. Keep the
+        # last session's logs in the state dir so a failed login can be diagnosed.
+        mkdir -p "$log_dir"
+        # Cosmetic setup must never stop the session from starting.
+        # An earlier facet version selected a generated GTK theme with GTK_THEME,
+        # which also restyled libadwaita apps; remove what it left behind.
+        rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Facet"
+        # The facet pointer, for Hyprland and the apps it starts.
+        export XCURSOR_THEME=Facet-cursors XCURSOR_SIZE=24
+        # Menu styling for GTK 3 and GTK 4 apps. The user CSS (home-manager) imports
+        # these files, which exist only during a Facet session, so GNOME keeps its
+        # own menus. Written fresh each time: a read-only copy left by a session
+        # that was cut short (e.g. by a reboot) could not be overwritten.
+        for v in 3 4; do
+            { rm -f "$log_dir/gtk$v-menus.css" && install -m 0644 "$share/gtk/menus-gtk$v.css" "$log_dir/gtk$v-menus.css"; } ||
+                echo "facet: could not write GTK $v menu styling" >&2
+        done
+        status=0
+        start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
+        rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
+        latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"
+        if [[ -n "$latest" && -f "$latest/hyprland.log" ]]; then
+            cp "$latest/hyprland.log" "$log_dir/hyprland.log"
+        fi
+        exit "$status"
+        ;;
+    run)
+        start_shell "${1:-$share/shell}"
+        ;;
+    dev)
+        if [[ $# -gt 0 ]]; then
+            start_shell "$1"
+        elif [[ -f ./shell/shell.qml ]]; then
+            start_shell ./shell
+        elif [[ -f ./shell.qml ]]; then
+            start_shell .
+        else
+            echo "facet: run 'facet dev' from a facet checkout or pass its shell/ directory" >&2
+            exit 1
+        fi
+        ;;
+    restart)
+        start_shell "$(current_path)"
+        ;;
+    kill)
+        stop_shell
+        rm -f "$path_file"
+        ;;
+    ipc)
+        exec quickshell ipc -p "$(current_path)" "$@"
+        ;;
+    log)
+        exec quickshell log -f -p "$(current_path)"
+        ;;
+    screenshot)
+        screenshot "$@"
+        ;;
+    help | -h | --help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+esac
