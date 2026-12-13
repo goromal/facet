@@ -65,6 +65,10 @@ PanelWindow {
             }
         }
 
+        WallpaperButton {
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: 1
@@ -90,7 +94,7 @@ PanelWindow {
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: 10
-        color: Theme.muted
+        color: Theme.alert
         text: {
             const t = Hyprland.activeToplevel;
             return t && t.workspace?.id === root.monitor?.activeWorkspace?.id ? t.title : "";

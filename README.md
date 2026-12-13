@@ -8,14 +8,24 @@ windows with title bars, and an overview of every window.
 
 ## What's on screen
 
-- **Bar, left:** the mark, your logo from `$FACET_LOGO` tinted cyan (click it for the overview) and your GNOME dash
-  favorites (read live from `org.gnome.shell favorite-apps`).
-- **Bar, center:** the focused window's title.
+- **Bar, left:** the mark, your logo from `$FACET_LOGO` tinted cyan (click it for the
+  overview); a button that regenerates the wallpaper (starts `wallpaper-regen.service`,
+  spinning until the new image lands); and your GNOME dash favorites (read live from
+  `org.gnome.shell favorite-apps`).
+- **Bar, center:** the focused window's title, in red.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
   extension (click for every sensor: CPU, memory, temperatures, fans, voltages,
   network, storage); the tray; then volume, battery and clock (click for quick
   settings: volume and brightness sliders, Wi-Fi, power mode, microphone, Bluetooth,
-  suspend / log out / restart / power off, which take two clicks).
+  suspend / log out / restart / power off, which take two clicks; and All settings).
+- **Settings:** GNOME Settings, launched as if under GNOME (it refuses to start
+  otherwise), from quick settings or the launcher's "Settings" entry
+  (`apps/facet-settings.desktop`, shown only in Facet). Its service-backed panels
+  work: Wi-Fi, network, Bluetooth, sound, power, printers, users, date and time,
+  default apps, online accounts. Displays, Mouse & Touchpad, Keyboard and Appearance
+  configure GNOME Shell and do nothing here.
+- **Launcher and overview** hide entries meant for other desktops (`OnlyShowIn` /
+  `NotShowIn`) or whose `TryExec` isn't installed (`shell/scripts/hidden-apps.sh`).
 - **Desktop:** `~/.background-image`, the same file GNOME shows, cross-faded whenever
   the `wallpaper-regen` timer replaces it. If the file is missing, a procedural
   hexagon pattern with a large clock stands in.

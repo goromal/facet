@@ -75,7 +75,11 @@ MouseArea {
         Section {
             title: "System"
 
-            StatRow { label: "Processor"; value: root.d ? root.d.cpu.toFixed(0) + "% · " + (root.d.freq / 1000).toFixed(2) + " GHz" : "–" }
+            StatRow {
+                label: "Processor"
+                value: root.d ? root.d.cpu.toFixed(0) + "% · " + (root.d.freq / 1000).toFixed(2) + " GHz" : "–"
+                fraction: root.d ? root.d.cpu / 100 : -1
+            }
             StatRow { label: "Load"; value: root.d ? root.d.load.map(l => l.toFixed(2)).join("  ") : "–" }
             StatRow { label: "Processes"; value: root.d ? root.d.procs.split("/")[1] : "–" }
             StatRow { label: "Uptime"; value: root.d ? Sensors.duration(root.d.uptime) : "–" }
@@ -87,17 +91,12 @@ MouseArea {
             StatRow {
                 label: "Used"
                 value: root.d ? Sensors.bytes(root.d.mem.used) + " / " + Sensors.bytes(root.d.mem.total) : "–"
+                fraction: Sensors.memPct
             }
             StatRow {
                 label: "Swap"
                 value: root.d ? Sensors.bytes(root.d.mem.swapUsed) + " / " + Sensors.bytes(root.d.mem.swapTotal) : "–"
-            }
-            Meter {
-                value: Sensors.memPct
-                segments: 24
-                segmentWidth: 6
-                segmentHeight: 6
-                color: Sensors.memPct > 0.85 ? Theme.alert : Theme.accent
+                fraction: root.d && root.d.mem.swapTotal > 0 ? root.d.mem.swapUsed / root.d.mem.swapTotal : -1
             }
         }
 
@@ -167,6 +166,8 @@ MouseArea {
             StatRow {
                 label: "/"
                 value: root.d && root.d.disk ? Sensors.bytes(root.d.disk.used) + " / " + Sensors.bytes(root.d.disk.size) : "–"
+                fraction: root.d && root.d.disk && root.d.disk.size > 0 ? root.d.disk.used / root.d.disk.size : -1
+                alertAt: 0.9
             }
         }
     }

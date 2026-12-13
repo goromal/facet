@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Wi-Fi, network, Bluetooth, sound, power, printers, users and more
+Icon=org.gnome.Settings
+# GNOME Settings refuses to start unless the desktop is GNOME. Under Hyprland the
+# panels backed by system services work; Displays, Mouse & Touchpad, Keyboard and
+# Appearance configure GNOME Shell and have no effect here.
+Exec=env XDG_CURRENT_DESKTOP=GNOME gnome-control-center
+OnlyShowIn=Hyprland;
+Categories=Settings;
+Keywords=Preferences;Wi-Fi;Network;Bluetooth;Sound;Power;Printers;Users;
+StartupWMClass=org.gnome.Settings

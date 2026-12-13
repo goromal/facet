@@ -148,6 +148,16 @@ Popout {
         }
     }
 
+    // Everything else: GNOME Settings, told it runs under GNOME (it refuses
+    // otherwise). Its service-backed panels (Wi-Fi, Bluetooth, sound, power,
+    // printers, users...) work here.
+    SessionButton {
+        width: parent.width
+        text: "All settings"
+        needsConfirm: false
+        command: ["env", "XDG_CURRENT_DESKTOP=GNOME", "gnome-control-center"]
+    }
+
     Rectangle {
         width: parent.width
         height: 1
