@@ -2,7 +2,7 @@
 
 A black-and-cyan, Tron-like desktop built on [Quickshell](https://quickshell.org) and
 [Hyprland](https://hypr.land): chamfered neon panels, glowing window edges and sheared
-meters. It runs as a second login session next to GNOME, shares its wallpaper, pinned
+meters. It runs as a login session alongside GNOME, shares its wallpaper, pinned
 apps and icon theme, and manages windows the GNOME way: one workspace, floating
 windows with title bars, and an overview of every window.
 
@@ -91,9 +91,11 @@ are the app search shared by the overview and the launcher. `Sensors` runs
 
 ## Running
 
-On NixOS via anixpkgs, enable `machines.features.quickshellDesktop` and pick
-**Facet** at the login screen. The session runs `facet session`, which starts
-Hyprland with `hypr/hyprland.lua`, which runs `facet run` to start the shell.
+On NixOS via anixpkgs, enable `machines.features.quickshellDesktop`. That makes
+**Facet** the default session at the login screen; GNOME stays selectable there (the
+login screen also remembers the last session you chose). The session runs
+`facet session`, which starts Hyprland with `hypr/hyprland.lua`, which runs
+`facet run` to start the shell.
 
 Machine-specific Hyprland settings (monitor layout or scale, input devices) go in
 `~/.config/facet/local.lua`, which the config loads last if it exists. If an app ends
