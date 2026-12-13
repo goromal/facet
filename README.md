@@ -33,9 +33,9 @@ windows with title bars, and an overview of every window.
   desktop. When the pointer is over bare desktop it spins up, takes off and chases the
   pointer through a PID controller with acceleration and speed limits and a little
   actuator lag, banking into its acceleration and leaving a thin cyan trail that fades
-  over three seconds. When the pointer moves onto a window,
-  the bar or a panel, it flies home, lands and spins down. Right-click the desktop to
-  send it home and keep it there, and again to fly. Left-click the desktop to move its
+  over three seconds. When the pointer moves onto a window, the bar or a panel, it
+  flies home, lands and spins down. Right-click the desktop to send it home and keep
+  it there, and again to fly. Left-click the desktop to move its
   pad, which ripples into place (saved in `~/.local/state/facet/drone-home.json`). It
   lives in the wallpaper surface, so it never draws over windows. Once it's parked and
   its trail has faded, nothing animates, so it costs nothing. Each monitor has its own
