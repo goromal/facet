@@ -65,6 +65,9 @@ windows with title bars, and an overview of every window.
 - **Lock screen** (Super+L, the Lock button, 10 idle minutes, before suspend, or
   `loginctl lock-session`): black, the logo in white with a cyan glow, and a password
   field checked through the `facet-lock` PAM service.
+- **Screenshots** (`facet screenshot`, on the Print key): saved to
+  `~/Pictures/Screenshots` with GNOME's file names, copied to the clipboard, and
+  announced with a notification.
 - **Overview** (tap Super): live thumbnails of every window, minimized ones included.
   Click a window (or use the arrow keys and Enter) to bring it forward; hover it for a
   close button. Start typing to search applications instead.
@@ -152,6 +155,7 @@ Hyprland --verify-config --config hypr/hyprland.lua
 | `Super + H` | Minimize (restore it from the overview) |
 | `Super + Q` / `Alt + F4` | Close window |
 | `Super + L` | Lock |
+| `Print` / `Shift + Print` / `Alt + Print` | Screenshot of an area (drag; Escape cancels) / the monitor / the focused window |
 | `Super + drag` / `Super + right-drag` | Move / resize any window |
 | `Super + F` | Fullscreen |
 | `Super + Return` | Terminal |

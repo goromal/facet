@@ -277,6 +277,11 @@ hl.bind(mainMod .. " + SHIFT + E",   hl.dsp.exit())
 hl.bind(mainMod .. " + SHIFT + R",   hl.dsp.exec_cmd("facet restart"))
 hl.bind(mainMod .. " + F",           hl.dsp.window.fullscreen())
 
+-- Screenshots, as on GNOME: an area, the whole monitor, or the focused window.
+hl.bind("Print",                     hl.dsp.exec_cmd("facet screenshot area"))
+hl.bind("SHIFT + Print",             hl.dsp.exec_cmd("facet screenshot screen"))
+hl.bind("ALT + Print",               hl.dsp.exec_cmd("facet screenshot window"))
+
 hl.bind(mainMod .. " + up",    hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
 hl.bind(mainMod .. " + down",  hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))
 hl.bind(mainMod .. " + left",  snap("left"))

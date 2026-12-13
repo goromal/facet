@@ -30,6 +30,10 @@ usage: facet <command> [args]
   ipc ARGS...      forward to 'quickshell ipc' for the running shell,
                    e.g. 'facet ipc call launcher toggle'
   log              follow the running shell's log
+  screenshot [area|screen|window]
+                   save a screenshot to ~/Pictures/Screenshots and copy it to the
+                   clipboard: a selected area (default), the monitor under the
+                   pointer, or the focused window
 EOF
 }
 
@@ -60,6 +64,35 @@ start_shell() {
     echo "$dir" > "$path_file"
     setsid -f quickshell -p "$dir" > "$log_dir/shell.log" 2>&1 < /dev/null
     echo "facet: shell running from $dir"
+}
+
+screenshot() {
+    local mode="${1:-area}" dir file geometry
+    dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
+    mkdir -p "$dir"
+    file="$dir/Screenshot From $(date '+%Y-%m-%d %H-%M-%S').png"
+    case "$mode" in
+        area)
+            # Escape cancels the selection.
+            geometry="$(slurp -b 00000066 -c 00e5ffff -s 00e5ff1a -w 2)" || exit 0
+            grim -g "$geometry" "$file"
+            ;;
+        screen)
+            grim -o "$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')" "$file"
+            ;;
+        window)
+            geometry="$(hyprctl activewindow -j | jq -r 'select(.size) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')"
+            [[ -n "$geometry" ]] || { echo "facet: no focused window" >&2; exit 1; }
+            grim -g "$geometry" "$file"
+            ;;
+        *)
+            usage >&2
+            exit 1
+            ;;
+    esac
+    wl-copy --type image/png < "$file"
+    notify-send -a Screenshot -i "$file" "Screenshot captured" \
+        "Saved to Pictures/Screenshots and copied to the clipboard." || true
 }
 
 cmd="${1:-help}"
@@ -121,6 +154,9 @@ case "$cmd" in
         ;;
     log)
         exec quickshell log -f -p "$(current_path)"
+        ;;
+    screenshot)
+        screenshot "$@"
         ;;
     help | -h | --help)
         usage
