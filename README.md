@@ -6,6 +6,8 @@ meters. It runs as a login session alongside GNOME, shares its wallpaper, pinned
 apps and icon theme, and manages windows the GNOME way: one workspace, floating
 windows with title bars, and an overview of every window.
 
+![The Facet desktop: the bar, a terminal, and the drone flying over the wallpaper](docs/screenshot.png)
+
 ## What's on screen
 
 - **Bar, left:** the mark, your logo from `$FACET_LOGO` tinted cyan (click it for the
@@ -42,8 +44,9 @@ windows with title bars, and an overview of every window.
   drone and pad.
 - **Windows:** everything floats and opens centered. Apps that don't draw their own
   title bar get one from the hyprbars plugin, with GNOME's minimize / maximize / close
-  buttons; double-click it to maximize. Drag edges to resize. The focused window has a
-  cyan glowing border.
+  buttons; double-click it to maximize. Apps that draw their own title bar maximize
+  with their own button, as they ask to. Drag edges to resize. The focused window has
+  a cyan glowing border.
 - **Focus** is click-to-focus, as on GNOME: hovering and scrolling reach the window
   under the pointer, but the keyboard follows only clicks.
 - **Dragging:** every title bar drags. Apps that draw their own title bar (Files,
@@ -83,6 +86,7 @@ windows with title bars, and an overview of every window.
 | `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
 | `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session. |
 | `cursor/` | Generator for the `Facet-cursors` pointer theme (built by the package). |
+| `docs/` | The screenshot shown above. |
 
 Shell components: `Wallpaper` (with `Drone`), `Bar` (`Mark`, `Pinned`, `Vitals`, `Tray`, `Status`,
 `QuickSettings`), `Overview`, `Launcher` and `Notifications`. `Apps` and `AppList`

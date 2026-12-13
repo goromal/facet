@@ -181,12 +181,6 @@ hl.window_rule({
     center = true,
 })
 
-hl.window_rule({
-    name  = "suppress-maximize-events",
-    match = { class = ".*" },
-    suppress_event = "maximize",
-})
-
 -- Plugins, whose paths the session exports (unset: that feature is absent):
 --   FACET_HYPRBARS  title bars for apps that don't draw their own
 --   FACET_CSD       lets apps with their own title bar move/resize their windows,
