@@ -13,7 +13,8 @@ import Quickshell.Io
 // toward its travel, drawn as a small 3D model from a slightly raised camera, so a
 // bank shows the top of the airframe. When the pointer leaves it flies home, descends
 // and spins down. Left-clicking the desktop moves the home pad (remembered across
-// logins). Once landed nothing animates or repaints, so a parked drone costs nothing.
+// logins). It leaves a thin cyan trail that fades over a few seconds. Once landed and
+// the trail has faded, nothing animates or repaints, so a parked drone costs nothing.
 Item {
     id: root
 
@@ -62,6 +63,14 @@ Item {
     property real rotor: 0 // rotor speed, 0..1
     property real rotorAngle: 0
     property real flightTime: 0
+    property real clock: 0
+
+    // Trail: recent points along the flight, oldest first, fading over trailLife.
+    readonly property real trailLife: 3
+    readonly property real trailStep: 0.04
+    property var trail: []
+    property int trailCount: 0
+    property real lastSample: -1
 
     readonly property bool airborne: altitude > 0
     readonly property real bank: Math.max(-1, Math.min(1, ax / maxAccel)) * maxBank
@@ -83,6 +92,7 @@ Item {
     }
 
     onWantsToFlyChanged: {
+        ix = iy = 0; // new target
         if (wantsToFly) {
             if (phase === "landed" || phase === "spindown") phase = "spinup";
             else if (phase === "descend" || phase === "homing") phase = "climb";
@@ -125,7 +135,7 @@ Item {
             altitude = clamp(altitude + dt / climbTime, 0, 1);
             if (altitude >= 1) phase = "flying";
         }
-        if (phase === "homing" && Math.hypot(homeX - px, homeY - py) < 3 && Math.hypot(vx, vy) < 25)
+        if (phase === "homing" && Math.hypot(homeX - px, homeY - py) < 5 && Math.hypot(vx, vy) < 25)
             phase = "descend";
         if (phase === "descend") {
             altitude = clamp(altitude - dt / descendTime, 0, 1);
@@ -134,6 +144,7 @@ Item {
         if (phase === "spindown" && rotor <= 0) phase = "landed";
         rotorAngle = (rotorAngle + rotor * dt * 2600) % 360;
         flightTime = (flightTime + dt) % 1;
+        clock += dt;
 
         if (!airborne) {
             vx = vy = ax = ay = ix = iy = 0;
@@ -145,8 +156,11 @@ Item {
         const tx = chasing ? clamp(pointer.x + offset.x, 30, width - 30) : homeX;
         const ty = chasing ? clamp(pointer.y + offset.y + lift, 60, height - 10) : homeY;
         const ex = tx - px, ey = ty - py;
-        ix = clamp(ix + ex * dt, -integralLimit, integralLimit);
-        iy = clamp(iy + ey * dt, -integralLimit, integralLimit);
+        // Integrate only near the target, so a long transit doesn't wind it up.
+        if (Math.hypot(ex, ey) < 40) {
+            ix = clamp(ix + ex * dt, -integralLimit, integralLimit);
+            iy = clamp(iy + ey * dt, -integralLimit, integralLimit);
+        }
         let cx = kp * ex + ki * ix - kd * vx;
         let cy = kp * ey + ki * iy - kd * vy;
         const c = Math.hypot(cx, cy);
@@ -170,10 +184,41 @@ Item {
         py = clamp(py + vy * dt, 40, height);
     }
 
+    // Samples the drone's position into the trail, drops points older than trailLife
+    // and lays the segments between them (the newest one reaches the drone itself).
+    function updateTrail() {
+        const pts = trail;
+        while (pts.length > 0 && clock - pts[0].t > trailLife) pts.shift();
+        const head = { x: px, y: py - lift * altitude - 10, t: clock };
+        if (airborne && clock - lastSample >= trailStep) {
+            pts.push(head);
+            lastSample = clock;
+        }
+        trailCount = pts.length;
+        for (let i = 0; i < trailSegments.count; i++) {
+            const seg = trailSegments.itemAt(i);
+            const a = pts[i];
+            const b = i + 1 < pts.length ? pts[i + 1] : (a && airborne ? head : null);
+            if (!a || !b) {
+                seg.visible = false;
+                continue;
+            }
+            const dx = b.x - a.x, dy = b.y - a.y;
+            seg.x = a.x;
+            seg.y = a.y - seg.height / 2;
+            seg.width = Math.hypot(dx, dy);
+            seg.rotation = Math.atan2(dy, dx) * 180 / Math.PI;
+            seg.opacity = 0.75 * (1 - (clock - a.t) / trailLife);
+            seg.visible = seg.width > 0.3;
+        }
+    }
+
+    // Runs while the drone is off its pad, and after landing until the trail fades.
     FrameAnimation {
-        running: root.phase !== "landed"
+        running: root.phase !== "landed" || root.trailCount > 0
         onTriggered: {
             root.step(frameTime);
+            root.updateTrail();
             drone.requestPaint();
         }
     }
@@ -254,6 +299,21 @@ Item {
                 PauseAnimation { duration: 160 }
                 NumberAnimation { target: ripple2; property: "grow"; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
             }
+        }
+    }
+
+    // The trail's segments: plain items repositioned each frame, so it costs no repaint.
+    Repeater {
+        id: trailSegments
+
+        model: Math.ceil(root.trailLife / root.trailStep) + 1
+
+        Rectangle {
+            height: 1.5
+            color: Theme.accent
+            antialiasing: true
+            transformOrigin: Item.Left
+            visible: false
         }
     }
 
