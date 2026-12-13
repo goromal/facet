@@ -33,10 +33,11 @@ windows with title bars, and an overview of every window.
   desktop. When the pointer is over bare desktop it spins up, takes off and chases the
   pointer through a PID controller with acceleration and speed limits and a little
   actuator lag, banking into its acceleration. When the pointer moves onto a window,
-  the bar or a panel, it flies home, lands and spins down. Left-click the desktop to
-  move its pad (saved in `~/.local/state/facet/drone-home.json`). It lives in the
-  wallpaper surface, so it never draws over windows. A parked drone doesn't animate,
-  so it costs nothing.
+  the bar or a panel, it flies home, lands and spins down. Right-click the desktop to
+  send it home and keep it there, and again to fly. Left-click the desktop to move its
+  pad, which ripples into place (saved in `~/.local/state/facet/drone-home.json`). It
+  lives in the wallpaper surface, so it never draws over windows. A parked drone
+  doesn't animate, so it costs nothing.
 - **Windows:** everything floats and opens centered. Apps that don't draw their own
   title bar get one from the hyprbars plugin, with GNOME's minimize / maximize / close
   buttons; double-click it to maximize. Drag edges to resize. The focused window has a
@@ -140,7 +141,7 @@ Hyprland --verify-config --config hypr/hyprland.lua
 | Key | Action |
 | --- | --- |
 | `Super` (tap) / `Super + Tab` | Overview (also: click the mark) |
-| `Super + Space` | Launcher (also: right-click the desktop) |
+| `Super + Space` | Launcher |
 | `Alt + Tab` / `Alt + Shift + Tab` | Switch windows |
 | `Super + Up` / `Super + Down` | Maximize / restore |
 | `Super + Left` / `Super + Right` | Fill the left / right half |

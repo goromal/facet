@@ -24,13 +24,14 @@ Item {
     readonly property point offset: Qt.point(40, 26)
 
     // Controller and vehicle limits (pixels, seconds).
-    readonly property real kp: 14
-    readonly property real ki: 1.5
-    readonly property real kd: 7
+    // Top speed crosses the screen in about five seconds; it can reach it in under one.
+    readonly property real kp: 6
+    readonly property real ki: 0.8
+    readonly property real kd: 4.5
     readonly property real integralLimit: 60
-    readonly property real maxAccel: 2600
-    readonly property real maxSpeed: 1100
-    readonly property real actuatorLag: 0.07
+    readonly property real maxSpeed: width / 4.6
+    readonly property real maxAccel: maxSpeed * 1.6
+    readonly property real actuatorLag: 0.1
     readonly property real maxBank: 30 // degrees at full sideways acceleration
     readonly property real maxYaw: 24 // degrees, turned toward the direction of travel
     readonly property real lift: 22 // pixels the drone rises off its pad
@@ -64,16 +65,25 @@ Item {
 
     readonly property bool airborne: altitude > 0
     readonly property real bank: Math.max(-1, Math.min(1, ax / maxAccel)) * maxBank
-    readonly property real yaw: Math.tanh(vx / 500) * maxYaw
+    readonly property real yaw: Math.tanh(vx / (0.5 * maxSpeed)) * maxYaw
 
     function setHome(x, y) {
         homeFx = Math.max(0, Math.min(1, x / width));
         homeFy = Math.max(0, Math.min(1, y / height));
         homeFile.setText(JSON.stringify({ x: homeFx, y: homeFy }));
+        padPulse.restart();
     }
 
-    onPointerPresentChanged: {
-        if (pointerPresent) {
+    // Sent home by a right-click: stays on its pad until the next one.
+    property bool recalled: false
+    readonly property bool wantsToFly: pointerPresent && !recalled
+
+    function toggleRecall() {
+        recalled = !recalled;
+    }
+
+    onWantsToFlyChanged: {
+        if (wantsToFly) {
             if (phase === "landed" || phase === "spindown") phase = "spinup";
             else if (phase === "descend" || phase === "homing") phase = "climb";
         } else {
@@ -170,6 +180,8 @@ Item {
 
     // Home pad: a flat cyan ring with an H, seen from the same raised camera.
     Canvas {
+        id: pad
+
         width: 56
         height: 20
         x: root.homeX - width / 2
@@ -197,6 +209,51 @@ Item {
             ctx.moveTo(8, -14); ctx.lineTo(8, 14);
             ctx.moveTo(-8, 0); ctx.lineTo(8, 0);
             ctx.stroke();
+        }
+    }
+
+    // When the pad moves: it fades in while two rings ripple outward from it.
+    component Ripple: Canvas {
+        property real grow: 0
+
+        width: 200
+        height: 60
+        x: root.homeX - width / 2
+        y: root.homeY - height / 2
+        scale: 0.28 + 0.72 * grow
+        opacity: grow > 0 && grow < 1 ? 1 - grow : 0
+        visible: opacity > 0
+
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.translate(100, 30);
+            ctx.scale(1, 0.28);
+            ctx.beginPath();
+            ctx.arc(0, 0, 96, 0, 2 * Math.PI);
+            ctx.lineWidth = 7;
+            ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+            ctx.stroke();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = Theme.css(Theme.accent);
+            ctx.stroke();
+        }
+    }
+
+    Ripple { id: ripple1 }
+
+    Ripple { id: ripple2 }
+
+    SequentialAnimation {
+        id: padPulse
+
+        NumberAnimation { target: pad; property: "opacity"; from: 0; to: 0.7; duration: 120 }
+        ParallelAnimation {
+            NumberAnimation { target: ripple1; property: "grow"; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: 160 }
+                NumberAnimation { target: ripple2; property: "grow"; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
+            }
         }
     }
 

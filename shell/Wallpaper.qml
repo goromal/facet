@@ -207,7 +207,8 @@ PanelWindow {
         pointerPresent: desktop.containsMouse
     }
 
-    // Right-click the desktop to open the launcher; left-click moves the drone's pad.
+    // Left-click the desktop to move the drone's pad; right-click sends it home to land
+    // or back into the air.
     MouseArea {
         id: desktop
 
@@ -215,7 +216,7 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
         onClicked: mouse => {
-            if (mouse.button === Qt.RightButton) Ui.toggleLauncher();
+            if (mouse.button === Qt.RightButton) drone.toggleRecall();
             else drone.setHome(mouse.x, mouse.y);
         }
     }
