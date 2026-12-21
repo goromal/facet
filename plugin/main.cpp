@@ -13,6 +13,14 @@
 // button and Super+H; the overview brings it back. GTK 4 also disables its
 // minimize button unless the compositor advertises the minimize capability,
 // which Hyprland doesn't, so the plugin re-advertises the capabilities with it.
+//
+// It also lets a click raise a maximized window. Hyprland keeps every floating
+// window focused since the maximize above the maximized one, even after the
+// maximized window is focused again, so a maximized Chrome stayed behind the
+// windows opened over it. Input disagreed with what was drawn: the focused
+// maximized window took every click, even on the title bar buttons of the
+// windows drawn over it, so their minimize did nothing. On GNOME the focused
+// window comes to the front.
 
 #define WLR_USE_UNSTABLE
 
@@ -23,6 +31,7 @@
 #include <hyprland/src/managers/KeybindManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/plugins/PluginAPI.hpp>
+#include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/debug/log/Logger.hpp>
 
 // The toplevel's protocol resource is private; plugins reach it the usual way.
@@ -90,6 +99,22 @@ static void hookWindow(PHLWINDOW window) {
     });
 }
 
+// Puts the other windows on a fullscreen or maximized window's workspace back
+// under it, as Hyprland does when the window first becomes fullscreen.
+static void lowerBelowFullscreen(PHLWINDOW window) {
+    if (!window || !window->isFullscreen() || !window->m_workspace)
+        return;
+
+    for (auto& w : g_pCompositor->m_windows) {
+        if (w == window || w->m_workspace != window->m_workspace || w->m_fadingOut || w->m_pinned || !w->m_createdOverFullscreen)
+            continue;
+        w->m_createdOverFullscreen = false;
+        w->updateFullscreenInputState();
+        *w->alpha(Desktop::View::WINDOW_ALPHA_FULLSCREEN) = w->isBlockedByFullscreen() ? 0.F : 1.F;
+        g_pHyprRenderer->damageWindow(w);
+    }
+}
+
 static void unhookWindow(PHLWINDOW window) {
     const auto resource = toplevelResource(window);
     if (!resource)
@@ -114,6 +139,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     }
 
     static auto onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW window) { hookWindow(window); });
+
+    static auto onActive = Event::bus()->m_events.window.active.listen([](PHLWINDOW window, Desktop::eFocusReason) { lowerBelowFullscreen(window); });
 
     static auto onButton = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo&) {
         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
