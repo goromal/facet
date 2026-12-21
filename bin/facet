@@ -193,7 +193,7 @@ save_windows() {
     # Chrome's session restore; read their URLs from the profile's app session.
     local apps='{}' profile tabs
     for profile in $(jq -r '.[].class | capture("^chrome-.+-(?<p>Default|Profile_[0-9]+)$").p' <<< "$clients" | sort -u); do
-        tabs="$(python3 "$share/lib/chrome-apps.py" "$HOME/.config/google-chrome/${profile//_/ }" 2>/dev/null)" || tabs='[]'
+        tabs="$("${FACET_PYTHON:-python3}" "$share/lib/chrome-apps.py" "$HOME/.config/google-chrome/${profile//_/ }" 2>/dev/null)" || tabs='[]'
         apps="$(jq -c --arg p "$profile" --argjson t "${tabs:-[]}" '. + {($p): $t}' <<< "$apps")"
     done
     mkdir -p "$log_dir"
