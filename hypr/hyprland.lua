@@ -258,6 +258,26 @@ local function snap(side)
     end
 end
 
+-- New windows open centered below the shell's bar, but Hyprland centers only
+-- the window's content: the hyprbars title bar above a tall window reached up
+-- behind the shell's bar. Move such a window down to the same top edge as the
+-- snaps, and shrink it first if it is taller than the room below the bar.
+hl.on("window.open", function(win)
+    local m = win.monitor
+    if not m or not win.floating or win.fullscreen ~= 0 then return end
+    local bar = (hl.plugin.hyprbars and not drawsOwnTitleBar(win.class or "")) and titleBarHeight or 0
+    local gap = 10
+    local top = m.y + barReserve + gap + bar
+    local maxHeight = m.height - barReserve - 2 * gap - bar
+    local window = "address:" .. win.address
+    if win.size.y > maxHeight then
+        hl.dispatch(hl.dsp.window.resize({ x = win.size.x, y = maxHeight, window = window }))
+    end
+    if win.at.y < top then
+        hl.dispatch(hl.dsp.window.move({ x = win.at.x, y = top, window = window }))
+    end
+end)
+
 local overview = "facet ipc call overview toggle"
 
 hl.bind(mainMod .. " + Return",      hl.dsp.exec_cmd(terminal))
