@@ -12,7 +12,8 @@ windows with title bars, and an overview of every window.
 
 - **Bar, left:** the mark, your logo from `$FACET_LOGO` tinted cyan (click it for the
   overview); a button that regenerates the wallpaper (starts `wallpaper-regen.service`,
-  spinning until the new image lands); and your GNOME dash favorites (read live from
+  spinning until the new image lands); a capture button that remembers the open
+  windows (see **Window capture**); and your GNOME dash favorites (read live from
   `org.gnome.shell favorite-apps`).
 - **Bar, center:** the focused window's title, in red.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
@@ -36,8 +37,8 @@ windows with title bars, and an overview of every window.
   pointer through a PID controller with acceleration and speed limits and a little
   actuator lag, banking into its acceleration and leaving a thin cyan trail that fades
   over three seconds. When the pointer moves onto a window, the bar or a panel, it
-  flies home, lands and spins down. Right-click the desktop to send it home and keep
-  it there, and again to fly. Left-click the desktop to move its
+  flies home, lands and spins down. Left-click the desktop to send it home and keep
+  it there, and again to fly. Right-click the desktop to move its
   pad, which ripples into place (saved in `~/.local/state/facet/drone-home.json`). It
   lives in the wallpaper surface, so it never draws over windows. Once it's parked and
   its trail has faded, nothing animates, so it costs nothing. Each monitor has its own
@@ -71,6 +72,13 @@ windows with title bars, and an overview of every window.
 - **Screenshots** (`facet screenshot`, on the Print key): saved to
   `~/Pictures/Screenshots` with GNOME's file names, copied to the clipboard, and
   announced with a notification.
+- **Window capture** (the bar's capture button, `facet windows save`): records each
+  window's app, position, size and maximized/minimized state in
+  `~/.local/state/facet/windows.json`, replacing the previous capture. At the next
+  login Facet relaunches those apps and puts each window back as it appears. Apps
+  reopen their own content: Chrome brings back its windows and tabs when set to
+  "Continue where you left off", and Facet reopens Chrome's app windows (which
+  Chrome skips) at the URLs it reads from Chrome's app session.
 - **Overview** (tap Super): live thumbnails of every window, minimized ones included.
   Click a window (or use the arrow keys and Enter) to bring it forward; hover it for a
   close button. Start typing to search applications instead.
@@ -83,6 +91,7 @@ windows with title bars, and an overview of every window.
 | `shell/Theme.qml` | Every color, font and metric. Start here to change the look. |
 | `hypr/hyprland.lua` | Hyprland config (Lua, Hyprland 0.55+). Its colors and gaps mirror `Theme.qml`. |
 | `bin/facet` | CLI that starts the session and drives the shell. |
+| `lib/chrome-apps.py` | Reads Chrome's open app windows for window capture. |
 | `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
 | `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session. |
 | `cursor/` | Generator for the `Facet-cursors` pointer theme (built by the package). |

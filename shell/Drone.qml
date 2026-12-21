@@ -12,7 +12,7 @@ import Quickshell.Io
 // it overshoots a little and settles). It banks into its acceleration and yaws a little
 // toward its travel, drawn as a small 3D model from a slightly raised camera, so a
 // bank shows the top of the airframe. When the pointer leaves it flies home, descends
-// and spins down. Left-clicking the desktop moves the home pad (remembered across
+// and spins down. Right-clicking the desktop moves the home pad (remembered across
 // logins). It leaves a thin cyan trail that fades over a few seconds. Once landed and
 // the trail has faded, nothing animates or repaints, so a parked drone costs nothing.
 Item {
@@ -83,7 +83,7 @@ Item {
         padPulse.restart();
     }
 
-    // Sent home by a right-click: stays on its pad until the next one.
+    // Sent home by a left-click: stays on its pad until the next one.
     property bool recalled: false
     readonly property bool wantsToFly: pointerPresent && !recalled
 

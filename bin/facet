@@ -27,6 +27,11 @@ usage: facet <command> [args]
                    (default: ./shell if present)
   restart          restart the shell from the directory it last ran from
   kill             stop the shell
+  portals          restart the desktop portals for this session (run at login)
+  windows save     remember the open windows (the bar's capture button), replacing
+                   what was remembered before
+  windows restore  relaunch the remembered apps and put their windows back (run
+                   at login)
   ipc ARGS...      forward to 'quickshell ipc' for the running shell,
                    e.g. 'facet ipc call launcher toggle'
   log              follow the running shell's log
@@ -35,6 +40,29 @@ usage: facet <command> [args]
                    clipboard: a selected area (default), the monitor under the
                    pointer, or the focused window
 EOF
+}
+
+# The desktop portals (file chooser, screenshots) are systemd user services, which
+# outlive the login session. GNOME ties them to graphical-session.target, which
+# Facet doesn't start, so after a logout they kept the previous session's
+# environment, the GTK one had exited with its display, and Chrome's save dialog
+# never opened. Each Facet session restarts them with its own environment.
+portal_units=(xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-hyprland xdg-desktop-portal-gnome)
+
+stop_portals() {
+    systemctl --user stop "${portal_units[@]}" 2>/dev/null || true
+    systemctl --user reset-failed "${portal_units[@]}" 2>/dev/null || true
+}
+
+restart_portals() {
+    # Hyprland exports these too, but asynchronously; the portals must not start
+    # before the new values are in place.
+    local vars=(DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP PATH XDG_DATA_DIRS)
+    systemctl --user import-environment "${vars[@]}" 2>/dev/null || true
+    dbus-update-activation-environment --systemd "${vars[@]}" 2>/dev/null || true
+    stop_portals
+    # The backends start on demand, from the frontend.
+    systemctl --user start xdg-desktop-portal 2>/dev/null || echo "facet: could not start xdg-desktop-portal" >&2
 }
 
 current_path() {
@@ -95,6 +123,177 @@ screenshot() {
         "Saved to Pictures/Screenshots and copied to the clipboard." || true
 }
 
+# Window capture: "windows save" records each window's app, title, geometry and
+# state in $windows_file; "windows restore", run at login, relaunches the apps
+# and puts each window back as it appears. Apps restore their own content:
+# Chrome reopens its tabs and app windows itself when set to "Continue where
+# you left off", so Facet only relaunches and places its windows.
+windows_file="$log_dir/windows.json"
+
+# The command on PATH that relaunches process $1, or nothing. Programs run from
+# store paths that an upgrade replaces, so the command is the PATH entry from the
+# same package. Arguments are dropped: wrappers add their own (Chrome's would
+# double up), and apps reopen their content themselves.
+launch_command() {
+    local pid="$1" arg root base name target
+    local -a argv
+    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || return 0
+    # An interpreter (python3 /nix/store/...-terminator/bin/.terminator-wrapped)
+    # stands for the script it runs.
+    if [[ ${#argv[@]} -gt 1 && "${argv[0]##*/}" =~ ^(python[0-9.]*|perl|ruby|node|bash|sh)$ ]]; then
+        argv=("${argv[@]:1}")
+    fi
+    arg="$(readlink -e "${argv[0]}" 2>/dev/null)" ||
+        # Chrome rewrites its command line into one space-joined string.
+        arg="$(readlink "/proc/$pid/exe" 2>/dev/null)" || return 0
+    [[ "$arg" == /nix/store/* ]] || { [[ -x "$arg" ]] && echo "$arg"; return 0; }
+    root="$(echo "$arg" | cut -d/ -f1-4)"
+    # .terminator-wrapped is what runs; the wrapper on PATH is "terminator".
+    base="${arg##*/}"
+    base="${base#.}"
+    base="${base%-wrapped}"
+    local first=""
+    while IFS=$'\t' read -r name target; do
+        [[ "$target" == "$root"/* ]] || continue
+        [[ "$name" == "$base" ]] && { echo "$name"; return 0; }
+        [[ -n "$first" ]] || first="$name"
+    done <<< "$(path_commands)"
+    [[ -n "$first" ]] && echo "$first"
+    return 0
+}
+
+# "name<TAB>resolved path" for every command on PATH, first occurrence wins;
+# computed once per run.
+path_index=""
+path_commands() {
+    if [[ -z "$path_index" ]]; then
+        local d
+        local -a dirs files
+        IFS=: read -ra dirs <<< "$PATH"
+        path_index="$(for d in "${dirs[@]}"; do
+            [[ -d "$d" ]] || continue
+            files=("$d"/*)
+            [[ -e "${files[0]}" ]] || continue
+            paste <(printf '%s\n' "${files[@]##*/}") <(readlink -m "${files[@]}")
+        done | awk -F '\t' '!seen[$1]++')"
+    fi
+    printf '%s\n' "$path_index"
+}
+
+save_windows() {
+    local clients pids pid cmd commands='{}' count chrome
+    clients="$(hyprctl clients -j)"
+    pids="$(jq -r '.[] | select(.mapped) | .pid' <<< "$clients" | sort -u)"
+    path_commands > /dev/null
+    for pid in $pids; do
+        cmd="$(launch_command "$pid")"
+        commands="$(jq -c --arg pid "$pid" --arg cmd "$cmd" '. + {($pid): $cmd}' <<< "$commands")"
+    done
+    # Chrome app windows (class chrome-<site>-<profile>) don't come back with
+    # Chrome's session restore; read their URLs from the profile's app session.
+    local apps='{}' profile tabs
+    for profile in $(jq -r '.[].class | capture("^chrome-.+-(?<p>Default|Profile_[0-9]+)$").p' <<< "$clients" | sort -u); do
+        tabs="$("${FACET_PYTHON:-python3}" "$share/lib/chrome-apps.py" "$HOME/.config/google-chrome/${profile//_/ }" 2>/dev/null)" || tabs='[]'
+        apps="$(jq -c --arg p "$profile" --argjson t "${tabs:-[]}" '. + {($p): $t}' <<< "$apps")"
+    done
+    mkdir -p "$log_dir"
+    jq --argjson commands "$commands" --argjson apps "$apps" '
+        # Chrome names an app window after its URL: host, "_", then the path
+        # with "/" as "_" (http://192.168.50.194/nexus/ is 192.168.50.194__nexus_).
+        def app_key: capture("^[a-z]+://(?<h>[^/:]+)(:[0-9]+)?(?<p>/[^?#]*)?") | "\(.h)_\((.p // "/") | gsub("/"; "_"))";
+        def base_url: capture("^(?<h>[^_]+)__(?<p>.*)$") // {h: ., p: ""} | "https://\(.h)/\(.p | gsub("_"; "/"))";
+        [.[] | select(.mapped and (.workspace.name | startswith("special:") | not) or .workspace.name == "special:minimized") | {
+            class, title, pid,
+            command: ($commands[.pid | tostring] // ""),
+            x: .at[0], y: .at[1], w: .size[0], h: .size[1],
+            maximized: (.fullscreen == 1), fullscreen: (.fullscreen == 2),
+            minimized: (.workspace.name == "special:minimized")
+        }] as $windows
+        # Each app window takes the open app tab with its title, else one under
+        # its site, else the site itself.
+        | reduce $windows[] as $w ({windows: [], used: []};
+            . as $s
+            | ([$w.class | capture("^chrome-(?<key>.+)-(?<profile>Default|Profile_[0-9]+)$")] | first) as $app
+            | if $app == null or $w.command == "" then .windows += [$w]
+              else
+                [($apps[$app.profile] // []) | to_entries[] | select([$app.profile, .key] as $u | $s.used | index([$u]) | not)] as $free
+                | ([$free[] | select(.value.title == $w.title)]
+                   + [$free[] | select(.value.url | try (app_key | startswith($app.key)) catch false)] | first) as $hit
+                | if $hit then .windows += [$w + {url: $hit.value.url}] | .used += [[$app.profile, $hit.key]]
+                  else .windows += [$w + {url: ($app.key | base_url)}] end
+              end)
+        | {saved: (now | floor), windows}
+    ' <<< "$clients" > "$windows_file.tmp"
+    mv -f "$windows_file.tmp" "$windows_file"
+    count="$(jq '.windows | length' "$windows_file")"
+    local body="Facet reopens them at your next login."
+    chrome="$HOME/.config/google-chrome/Default/Preferences"
+    if jq -e '.windows | any(.command | test("chrome"))' "$windows_file" > /dev/null &&
+        [[ -f "$chrome" ]] && ! jq -e '.session.restore_on_startup == 1' "$chrome" > /dev/null 2>&1; then
+        body="$body Chrome's tabs come back only with Chrome's \"Continue where you left off\" setting."
+    fi
+    notify-send -a Facet "Saved $count windows" "$body" || true
+    echo "facet: saved $count windows to $windows_file"
+}
+
+# Places one window: $1 is its address, $2 its saved entry (JSON).
+place_window() {
+    local address="$1" entry="$2" sel x y w h
+    sel="address:$address"
+    dispatch() { hyprctl dispatch "$1" > /dev/null || true; }
+    if jq -e '.minimized' <<< "$entry" > /dev/null; then
+        dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, window = \"$sel\" })"
+    elif jq -e '.maximized' <<< "$entry" > /dev/null; then
+        dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"set\", window = \"$sel\" })"
+    else
+        read -r x y w h < <(jq -r '"\(.x) \(.y) \(.w) \(.h)"' <<< "$entry")
+        # An app may maximize itself when it reopens (Chrome does).
+        dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"$sel\" })"
+        dispatch "hl.dsp.window.resize({ x = $w, y = $h, window = \"$sel\" })"
+        dispatch "hl.dsp.window.move({ x = $x, y = $y, window = \"$sel\" })"
+    fi
+}
+
+restore_windows() {
+    [[ -f "$windows_file" ]] || return 0
+    local entries seen clients new address entry cmd deadline
+    entries="$(jq -c '[.windows[] | . + {placed: false}]' "$windows_file")" || return 0
+    # Windows already open (none at a fresh login) are left where they are.
+    seen="$(hyprctl clients -j | jq -c '[.[].address]')"
+    # One launch per saved process, as an app with several windows (Chrome)
+    # reopens them itself; then each Chrome app window, which Chrome doesn't.
+    local arg
+    while IFS=$'\t' read -r cmd arg; do
+        [[ -n "$cmd" ]] && command -v "$cmd" > /dev/null || continue
+        if [[ -n "$arg" ]]; then
+            setsid -f "$cmd" "$arg" > /dev/null 2>&1 < /dev/null
+        else
+            setsid -f "$cmd" > /dev/null 2>&1 < /dev/null
+        fi
+    done < <(jq -r '
+        ([group_by(.pid)[] | map(select(.url == null)) | select(length > 0) | .[0].command]
+         + [.[] | select(.url) | "\(.command)\t--app=\(.url)"])[]' <<< "$entries")
+    deadline=$((SECONDS + 120))
+    while ((SECONDS < deadline)) && jq -e 'any(.placed | not)' <<< "$entries" > /dev/null; do
+        sleep 0.5
+        clients="$(hyprctl clients -j)" || continue
+        new="$(jq -c --argjson seen "$seen" '[.[] | select(.mapped and (.address as $a | $seen | index($a) | not))]' <<< "$clients")"
+        while IFS= read -r address; do
+            # The first unplaced entry of the same class, preferring one whose
+            # title matches.
+            local window
+            window="$(jq -c --arg a "$address" '.[] | select(.address == $a)' <<< "$new")"
+            entry="$(jq -c --argjson w "$window" '
+                [to_entries[] | select(.value.placed | not) | select(.value.class == $w.class)]
+                | (map(select(.value.title == $w.title)) + .) | first // empty' <<< "$entries")"
+            seen="$(jq -c --arg a "$address" '. + [$a]' <<< "$seen")"
+            [[ -n "$entry" ]] || continue
+            place_window "$address" "$(jq -c '.value' <<< "$entry")"
+            entries="$(jq -c --argjson i "$(jq '.key' <<< "$entry")" '.[$i].placed = true' <<< "$entries")"
+        done < <(jq -r '.[].address' <<< "$new")
+    done
+}
+
 cmd="${1:-help}"
 shift || true
 
@@ -121,6 +320,9 @@ case "$cmd" in
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
         rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
+        # Portals left running would keep this session's dead display, e.g. into a
+        # GNOME login that follows.
+        stop_portals
         latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"
         if [[ -n "$latest" && -f "$latest/hyprland.log" ]]; then
             cp "$latest/hyprland.log" "$log_dir/hyprland.log"
@@ -148,6 +350,16 @@ case "$cmd" in
     kill)
         stop_shell
         rm -f "$path_file"
+        ;;
+    portals)
+        restart_portals
+        ;;
+    windows)
+        case "${1:-}" in
+            save) save_windows ;;
+            restore) restore_windows ;;
+            *) usage >&2; exit 1 ;;
+        esac
         ;;
     ipc)
         exec quickshell ipc -p "$(current_path)" "$@"

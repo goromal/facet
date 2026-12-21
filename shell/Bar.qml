@@ -69,6 +69,10 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
         }
 
+        CaptureButton {
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: 1
