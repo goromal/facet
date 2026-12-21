@@ -27,6 +27,7 @@ usage: facet <command> [args]
                    (default: ./shell if present)
   restart          restart the shell from the directory it last ran from
   kill             stop the shell
+  portals          restart the desktop portals for this session (run at login)
   ipc ARGS...      forward to 'quickshell ipc' for the running shell,
                    e.g. 'facet ipc call launcher toggle'
   log              follow the running shell's log
@@ -35,6 +36,29 @@ usage: facet <command> [args]
                    clipboard: a selected area (default), the monitor under the
                    pointer, or the focused window
 EOF
+}
+
+# The desktop portals (file chooser, screenshots) are systemd user services, which
+# outlive the login session. GNOME ties them to graphical-session.target, which
+# Facet doesn't start, so after a logout they kept the previous session's
+# environment, the GTK one had exited with its display, and Chrome's save dialog
+# never opened. Each Facet session restarts them with its own environment.
+portal_units=(xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-hyprland xdg-desktop-portal-gnome)
+
+stop_portals() {
+    systemctl --user stop "${portal_units[@]}" 2>/dev/null || true
+    systemctl --user reset-failed "${portal_units[@]}" 2>/dev/null || true
+}
+
+restart_portals() {
+    # Hyprland exports these too, but asynchronously; the portals must not start
+    # before the new values are in place.
+    local vars=(DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP PATH XDG_DATA_DIRS)
+    systemctl --user import-environment "${vars[@]}" 2>/dev/null || true
+    dbus-update-activation-environment --systemd "${vars[@]}" 2>/dev/null || true
+    stop_portals
+    # The backends start on demand, from the frontend.
+    systemctl --user start xdg-desktop-portal 2>/dev/null || echo "facet: could not start xdg-desktop-portal" >&2
 }
 
 current_path() {
@@ -121,6 +145,9 @@ case "$cmd" in
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
         rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
+        # Portals left running would keep this session's dead display, e.g. into a
+        # GNOME login that follows.
+        stop_portals
         latest="$(ls -td "${XDG_RUNTIME_DIR:-/tmp}"/hypr/*/ 2>/dev/null | head -1)"
         if [[ -n "$latest" && -f "$latest/hyprland.log" ]]; then
             cp "$latest/hyprland.log" "$log_dir/hyprland.log"
@@ -148,6 +175,9 @@ case "$cmd" in
     kill)
         stop_shell
         rm -f "$path_file"
+        ;;
+    portals)
+        restart_portals
         ;;
     ipc)
         exec quickshell ipc -p "$(current_path)" "$@"

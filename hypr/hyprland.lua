@@ -65,6 +65,7 @@ hl.env("GDK_BACKEND", "wayland,x11")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 
 hl.on("hyprland.start", function()
+    hl.exec_cmd("facet portals")
     hl.exec_cmd("facet run")
 end)
 
