@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 
 // Remembers the open windows ("facet windows save"), which Facet reopens and
-// puts back at the next login. Each click replaces what was remembered; the
+// puts back at the next login (once; the capture is then forgotten). Each click replaces what was remembered; the
 // icon lights up briefly to acknowledge it.
 MouseArea {
     id: root

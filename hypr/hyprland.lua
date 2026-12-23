@@ -239,24 +239,36 @@ if hl.plugin.hyprbars then
     })
 end
 
--- Half-screen snapping, like GNOME's Super+Left/Right.
-local function snap(side)
-    return function()
-        local m = hl.get_active_monitor()
-        local win = hl.get_active_window()
-        if not m or not win then return end
-        -- Window positions exclude the hyprbars title bar above them, so leave
-        -- room for it or it ends up under the shell's top bar.
-        local bar = (hl.plugin.hyprbars and not drawsOwnTitleBar(win.class or "")) and titleBarHeight or 0
-        local gap = 10
-        local top = m.y + barReserve + gap + bar
-        local h = m.height - barReserve - 2 * gap - bar
-        local w = math.floor((m.width - 3 * gap) / 2)
-        local x = side == "left" and (m.x + gap) or (m.x + 2 * gap + w)
-        hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))
-        hl.dispatch(hl.dsp.window.resize({ x = w, y = h }))
-        hl.dispatch(hl.dsp.window.move({ x = x, y = top }))
+-- Snapping, like GNOME's Super+Left/Right and its drag to a screen edge: "left" and
+-- "right" fill that half of the screen below the shell's bar, "maximize" maximizes.
+-- A global, so the facet-csd plugin can call it (hyprctl eval 'facet.snap("left")')
+-- when a dragged window is dropped on an edge; shell/SnapPreview.qml draws the same
+-- rectangles while dragging.
+facet = facet or {}
+
+function facet.snap(side)
+    local m = hl.get_active_monitor()
+    local win = hl.get_active_window()
+    if not m or not win then return end
+    if side == "maximize" then
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+        return
     end
+    -- Window positions exclude the hyprbars title bar above them, so leave
+    -- room for it or it ends up under the shell's top bar.
+    local bar = (hl.plugin.hyprbars and not drawsOwnTitleBar(win.class or "")) and titleBarHeight or 0
+    local gap = 10
+    local top = m.y + barReserve + gap + bar
+    local h = m.height - barReserve - 2 * gap - bar
+    local w = math.floor((m.width - 3 * gap) / 2)
+    local x = side == "left" and (m.x + gap) or (m.x + 2 * gap + w)
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))
+    hl.dispatch(hl.dsp.window.resize({ x = w, y = h }))
+    hl.dispatch(hl.dsp.window.move({ x = x, y = top }))
+end
+
+local function snap(side)
+    return function() facet.snap(side) end
 end
 
 -- New windows open centered below the shell's bar, but Hyprland centers only

@@ -30,8 +30,8 @@ usage: facet <command> [args]
   portals          restart the desktop portals for this session (run at login)
   windows save     remember the open windows (the bar's capture button), replacing
                    what was remembered before
-  windows restore  relaunch the remembered apps and put their windows back (run
-                   at login)
+  windows restore  relaunch the remembered apps and put their windows back, then
+                   forget them (run at login)
   ipc ARGS...      forward to 'quickshell ipc' for the running shell,
                    e.g. 'facet ipc call launcher toggle'
   log              follow the running shell's log
@@ -125,7 +125,8 @@ screenshot() {
 
 # Window capture: "windows save" records each window's app, title, geometry and
 # state in $windows_file; "windows restore", run at login, relaunches the apps
-# and puts each window back as it appears. Apps restore their own content:
+# and puts each window back as it appears, consuming the capture so a stale one
+# doesn't come back at every later login. Apps restore their own content:
 # Chrome reopens its tabs and app windows itself when set to "Continue where
 # you left off", so Facet only relaunches and places its windows.
 windows_file="$log_dir/windows.json"
@@ -258,6 +259,8 @@ restore_windows() {
     [[ -f "$windows_file" ]] || return 0
     local entries seen clients new address entry cmd deadline
     entries="$(jq -c '[.windows[] | . + {placed: false}]' "$windows_file")" || return 0
+    # A capture is restored once; later logins start clean until the next save.
+    rm -f "$windows_file"
     # Windows already open (none at a fresh login) are left where they are.
     seen="$(hyprctl clients -j | jq -c '[.[].address]')"
     # One launch per saved process, as an app with several windows (Chrome)

@@ -15,6 +15,12 @@ ShellRoot {
         Bar {}
     }
 
+    Variants {
+        model: Quickshell.screens
+
+        SnapPreview {}
+    }
+
     Launcher {}
 
     Overview {}
