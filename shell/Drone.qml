@@ -13,7 +13,7 @@ import Quickshell.Io
 // toward its travel, drawn as a small 3D model from a slightly raised camera, so a
 // bank shows the top of the airframe. When the pointer leaves it flies home, descends
 // and spins down. Right-clicking the desktop moves the home pad (remembered across
-// logins). It leaves a thin cyan trail that fades over a few seconds. Once landed and
+// logins). It leaves a thin red trail that fades over a few seconds. Once landed and
 // the trail has faded, nothing animates or repaints, so a parked drone costs nothing.
 Item {
     id: root
@@ -310,7 +310,7 @@ Item {
 
         Rectangle {
             height: 1.5
-            color: Theme.accent
+            color: Theme.alert
             antialiasing: true
             transformOrigin: Item.Left
             visible: false

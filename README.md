@@ -46,8 +46,12 @@ windows with title bars, and an overview of every window.
 - **Windows:** everything floats and opens centered. Apps that don't draw their own
   title bar get one from the hyprbars plugin, with GNOME's minimize / maximize / close
   buttons; double-click it to maximize. Apps that draw their own title bar maximize
-  with their own button, as they ask to. Drag edges to resize. The focused window has
-  a cyan glowing border.
+  with their own button, as they ask to. Drag any edge or corner to resize, the top
+  edge (above the title bar) included. Drag a window against the left or right screen
+  edge to fill that half, or against the top edge to maximize; a cyan outline previews
+  where it will land, as on GNOME. Dragging a maximized window out restores its size
+  with the spot you grabbed still under the pointer. The focused window has a cyan
+  glowing border.
 - **Focus** is click-to-focus, as on GNOME: hovering and scrolling reach the window
   under the pointer, but the keyboard follows only clicks.
 - **Dragging:** every title bar drags. Apps that draw their own title bar (Files,
@@ -55,7 +59,11 @@ windows with title bars, and an overview of every window.
   `.resize`), which Hyprland 0.55 doesn't implement; the `facet-csd` plugin in
   `plugin/` handles those requests with Hyprland's own drag. Super + drag works on
   any window. The plugin also turns those apps' minimize button
-  (`xdg_toplevel.set_minimized`, which Hyprland ignores) into facet's minimize.
+  (`xdg_toplevel.set_minimized`, which Hyprland ignores) into facet's minimize. It
+  also provides the top-edge resize (Hyprland's border grab stops at a window's own
+  area, below the hyprbars title bar) and the edge snapping: it announces the
+  offered snap as a `facetsnap` IPC event, which `shell/SnapPreview.qml` draws, and
+  on release calls `facet.snap()` in `hypr/hyprland.lua`.
 - **Menus:** near-black with cyan hover, in Facet only. The GTK 3 and GTK 4 user CSS
   (home-manager) import `~/.local/state/facet/gtk{3,4}-menus.css`, which
   `facet session` creates at login and deletes at logout. (Selecting a theme with
@@ -75,7 +83,8 @@ windows with title bars, and an overview of every window.
 - **Window capture** (the bar's capture button, `facet windows save`): records each
   window's app, position, size and maximized/minimized state in
   `~/.local/state/facet/windows.json`, replacing the previous capture. At the next
-  login Facet relaunches those apps and puts each window back as it appears. Apps
+  login Facet relaunches those apps and puts each window back as it appears, then
+  forgets the capture, so later logins start clean until you capture again. Apps
   reopen their own content: Chrome brings back its windows and tabs when set to
   "Continue where you left off", and Facet reopens Chrome's app windows (which
   Chrome skips) at the URLs it reads from Chrome's app session.
