@@ -35,6 +35,13 @@
 // a "facetsnap" IPC event ("left,<monitor>", "right,<monitor>",
 // "maximize,<monitor>" or "none"), which the shell draws as a preview, and applies
 // it on release through facet.snap() in hyprland.lua, which owns the geometry.
+//
+// When a drag pulls a maximized window out, Hyprland restores its size and
+// centers it on the pointer, so a window grabbed by its title bar ended up with
+// the bar far above the pointer, often off the screen. The plugin puts the spot
+// that was grabbed back under the pointer, as GNOME does: the same fraction of
+// the width, and the same height below the top unless the restored window is too
+// short for it.
 
 #define WLR_USE_UNSTABLE
 
@@ -313,6 +320,54 @@ static void dropSnap() {
     });
 }
 
+// --- Unmaximize on drag ----------------------------------------------------
+
+// Where a press landed on a maximized window, relative to its own area.
+struct SMaximizedPress {
+    PHLWINDOWREF window;
+    double       fx, oy, fy; // fraction of the width, offset and fraction down
+};
+static std::optional<SMaximizedPress> g_maximizedPress;
+
+static void recordMaximizedPress(const Vector2D& pos) {
+    g_maximizedPress.reset();
+    const auto w = g_pCompositor->vectorToWindowUnified(pos, Desktop::View::ALLOW_FLOATING | Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS);
+    if (!w || w->m_fullscreenState.internal != FSMODE_MAXIMIZED)
+        return;
+    const CBox box = {w->m_realPosition->value(), w->m_realSize->value()};
+    if (box.w < 1 || box.h < 1)
+        return;
+    g_maximizedPress = SMaximizedPress{w, (pos.x - box.x) / box.w, pos.y - box.y, (pos.y - box.y) / box.h};
+}
+
+// Called when a window leaves fullscreen or maximize. If a drag just did that
+// to the window pressed, move it so the grabbed spot is under the pointer.
+// Hyprland's drag keeps its start position privately, so the drag is restarted
+// from the new place rather than adjusted.
+static void regrabUnmaximized(PHLWINDOW window) {
+    if (!g_maximizedPress || g_maximizedPress->window.lock() != window || !g_buttonsHeld || window->isFullscreen())
+        return;
+    const auto press = *g_maximizedPress;
+    g_maximizedPress.reset();
+    // After the drag has finished placing the window itself.
+    g_pEventLoopManager->doLater([weak = PHLWINDOWREF{window}, press] {
+        const auto  w    = weak.lock();
+        const auto& drag = g_layoutManager->dragController();
+        if (!validMapped(w) || w->isFullscreen() || !w->layoutTarget() || drag->mode() != MBIND_MOVE || !drag->target() || drag->target()->window() != w)
+            return;
+        const auto   target = w->layoutTarget();
+        const auto   size   = target->position().size();
+        const auto   mouse  = g_pInputManager->getMouseCoordsInternal();
+        const double oy     = press.oy < size.y / 2 ? press.oy : press.fy * size.y;
+        CBox         box    = {mouse.x - press.fx * size.x, mouse.y - oy, size.x, size.y};
+        box.round();
+        CKeybindManager::changeMouseBindMode(MBIND_INVALID);
+        target->setPositionGlobal(box);
+        target->warpPositionSize();
+        CKeybindManager::changeMouseBindMode(MBIND_MOVE);
+    });
+}
+
 // Puts the other windows on a fullscreen or maximized window's workspace back
 // under it, as Hyprland does when the window first becomes fullscreen.
 static void lowerBelowFullscreen(PHLWINDOW window) {
@@ -354,6 +409,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     static auto onOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW window) { hookWindow(window); });
 
+    static auto onFullscreen = Event::bus()->m_events.window.fullscreen.listen([](PHLWINDOW window) { regrabUnmaximized(window); });
+
     static auto onActive = Event::bus()->m_events.window.active.listen([](PHLWINDOW window, Desktop::eFocusReason) { lowerBelowFullscreen(window); });
 
     // This listener is registered before hyprbars' (one per title bar, added as
@@ -361,11 +418,16 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     static auto onButton = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo& info) {
         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
             g_buttonsHeld++;
-            if (g_buttonsHeld == 1 && event.button == BTN_LEFT && beginTopResize(g_pInputManager->getMouseCoordsInternal()))
-                info.cancelled = true;
+            if (g_buttonsHeld == 1 && event.button == BTN_LEFT) {
+                const auto pos = g_pInputManager->getMouseCoordsInternal();
+                recordMaximizedPress(pos);
+                if (beginTopResize(pos))
+                    info.cancelled = true;
+            }
             return;
         }
         g_buttonsHeld = std::max(0, g_buttonsHeld - 1);
+        g_maximizedPress.reset();
         if (g_topResize) {
             endTopResize();
             info.cancelled = true;

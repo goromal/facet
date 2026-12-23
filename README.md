@@ -49,7 +49,9 @@ windows with title bars, and an overview of every window.
   with their own button, as they ask to. Drag any edge or corner to resize, the top
   edge (above the title bar) included. Drag a window against the left or right screen
   edge to fill that half, or against the top edge to maximize; a cyan outline previews
-  where it will land, as on GNOME. The focused window has a cyan glowing border.
+  where it will land, as on GNOME. Dragging a maximized window out restores its size
+  with the spot you grabbed still under the pointer. The focused window has a cyan
+  glowing border.
 - **Focus** is click-to-focus, as on GNOME: hovering and scrolling reach the window
   under the pointer, but the keyboard follows only clicks.
 - **Dragging:** every title bar drags. Apps that draw their own title bar (Files,
