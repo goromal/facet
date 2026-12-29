@@ -101,6 +101,8 @@ write_gtk_theme() {
     mkdir -p "$gtk_dir" || return 1
     # Before the CSS, whose change makes apps reload both.
     printf '[gtk]\ntheme=%s\nicons=%s\n' "$windows" "$icons" > "$gtk_dir/gtk.ini.tmp" && mv -f "$gtk_dir/gtk.ini.tmp" "$gtk_dir/gtk.ini" || return 1
+    # For the Terminator plugin (terminator/facet.py).
+    jq --arg name "$name" '.[$name] // {}' "$share/terminator/colors.json" > "$gtk_dir/terminator.json.tmp" && mv -f "$gtk_dir/terminator.json.tmp" "$gtk_dir/terminator.json" || return 1
     for v in 3 4; do
         out="$gtk_dir/gtk$v-menus.css"
         # Replaced in one step, as apps may read it at any time.

@@ -1,0 +1,26 @@
+{
+    "green": {
+        "background_color": "#0d1310",
+        "foreground_color": "#dce5df",
+        "cursor_color": "#4fd68a",
+        "palette": "#1e2822:#dc5450:#6cbf78:#c9a33a:#559fd2:#c9709f:#45b3a2:#d3dcd6:#64766b:#ef827a:#97dba0:#e2c777:#8abfe2:#dd9fc3:#84d3c6:#f2f7f4",
+        "title_transmit_fg_color": "#d6ffe6",
+        "title_transmit_bg_color": "#0b4424",
+        "title_receive_fg_color": "#d6ffe6",
+        "title_receive_bg_color": "#1c5033",
+        "title_inactive_fg_color": "#87938c",
+        "title_inactive_bg_color": "#1a1f1c"
+    },
+    "red": {
+        "background_color": "#140e0f",
+        "foreground_color": "#e6dcdd",
+        "cursor_color": "#ffb000",
+        "palette": "#2a1f20:#dc565e:#8fb062:#d0a33c:#729fc6:#c4769e:#66aba3:#dcd2d3:#7a6769:#ef878c:#b2cd86:#e8c475:#9abddd:#dca2bf:#93cac3:#f7f2f2",
+        "title_transmit_fg_color": "#f3dddf",
+        "title_transmit_bg_color": "#741a26",
+        "title_receive_fg_color": "#f3dddf",
+        "title_receive_bg_color": "#501c23",
+        "title_inactive_fg_color": "#938788",
+        "title_inactive_bg_color": "#1f1a1b"
+    }
+}
