@@ -85,11 +85,13 @@ current_theme() {
     jq -r --arg name "$name" 'if has($name) then $name else "cyan" end' "$themes_file" 2>/dev/null || echo cyan
 }
 
-# GTK apps in the selected theme's colors: menus in facet's own style and, except in
-# cyan, which keeps the system's look, windows in a recolored copy of the system's GTK
-# theme (gtk/recolor.py) with matching icons. The user CSS (home-manager) imports the
-# CSS files through links in the state dir, and gtk/menus-reload.c applies them all to
-# running apps. They exist only during a Facet session, so GNOME is unaffected.
+# GTK apps in the selected theme's colors: menus in facet's own style, and windows in a
+# recolored copy of the system's GTK theme (gtk/recolor.py) with matching icons. In cyan
+# that copy is the original. It is still needed: an app started in red has the red one
+# in its startup CSS, and only another complete theme overrides that. The user CSS
+# (home-manager) imports the CSS files through links in the state dir, and
+# gtk/menus-reload.c applies them all to running apps. They exist only during a Facet
+# session, so GNOME is unaffected.
 write_gtk_theme() {
     local name colors v out icons windows=""
     name="$(current_theme)"
