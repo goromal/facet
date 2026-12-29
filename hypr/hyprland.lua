@@ -313,6 +313,53 @@ hl.on("window.open", function(win)
     end
 end)
 
+-- Minimized windows sit on a special workspace that must stay hidden. Focusing one
+-- (Alt+Tab, an app raising itself, ...) makes Hyprland show that workspace over the
+-- normal one, where minimizing does nothing and the windows below can't be selected.
+-- So a minimized window that gets the focus is restored instead.
+local function isMinimized(workspace)
+    return workspace ~= nil and workspace.name == "special:minimized"
+end
+
+local function afterEvent(callback)
+    hl.timer(callback, { timeout = 1, type = "oneshot" })
+end
+
+-- Set while restoring, which itself moves the focus around.
+local restoring = false
+
+hl.on("window.active", function(win)
+    if restoring or not win or not isMinimized(win.workspace) then return end
+    restoring = true
+    -- Showing the workspace focuses its last window before the one asked for, so
+    -- look at which has the focus only once that has settled.
+    afterEvent(function()
+        local active, m = hl.get_active_window(), hl.get_active_monitor()
+        if active and m and isMinimized(active.workspace) and isMinimized(m.active_special_workspace) then
+            local window = "address:" .. active.address
+            hl.dispatch(hl.dsp.window.move({ workspace = m.active_workspace.id, follow = false, window = window }))
+            hl.dispatch(hl.dsp.focus({ window = window }))
+            hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
+        end
+        restoring = false
+    end)
+end)
+
+-- Hyprland can leave the focus on a window that was just minimized. Pass it to the
+-- most recently used window still in view, if there is one.
+hl.on("window.move_to_workspace", function(_, workspace)
+    if not isMinimized(workspace) then return end
+    afterEvent(function()
+        local active, m = hl.get_active_window(), hl.get_active_monitor()
+        if not active or not m or not isMinimized(active.workspace) then return end
+        local next
+        for _, w in ipairs(hl.get_workspace_windows(m.active_workspace.id)) do
+            if w.mapped and (not next or w.focus_history_id < next.focus_history_id) then next = w end
+        end
+        if next then hl.dispatch(hl.dsp.focus({ window = "address:" .. next.address })) end
+    end)
+end)
+
 local overview = "facet ipc call overview toggle"
 
 hl.bind(mainMod .. " + Return",      hl.dsp.exec_cmd(terminal))
