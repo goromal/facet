@@ -1,5 +1,5 @@
 -- facet: Hyprland configuration (Lua config, Hyprland 0.55+).
--- Colors and gaps mirror shell/Theme.qml; change both together.
+-- Colors come from shell/themes.json; gaps mirror shell/Theme.qml.
 -- Machine-specific settings (monitors, input devices, extra window rules)
 -- belong in ~/.config/facet/local.lua, which is loaded last if it exists.
 --
@@ -10,10 +10,32 @@
 local terminal = "terminator"
 local mainMod = "SUPER"
 
--- Palette (see shell/Theme.qml).
-local cyan     = "rgba(00e5ffff)"
-local cyanDim  = "rgba(0a3a44ff)"
-local barBlack = "rgba(020608ee)"
+local function readFile(path)
+    local f = path and io.open(path, "r")
+    if not f then return "" end
+    local text = f:read("a")
+    f:close()
+    return text
+end
+
+-- The palette selected with `facet theme`, which reloads this config. The session
+-- exports FACET_THEMES (the path of shell/themes.json, one flat object per theme).
+local themes = readFile(os.getenv("FACET_THEMES"))
+local stateHome = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") or "") .. "/.local/state"
+local theme = readFile(stateHome .. "/facet/theme"):match("%a+") or "cyan"
+local function paletteOf(name) return themes:match('"' .. name .. '"%s*:%s*(%b{})') end
+local palette = paletteOf(theme)
+if not palette then
+    theme = "cyan"
+    palette = paletteOf(theme) or ""
+end
+
+-- A palette color as Hyprland's rgba(); alpha is two hex digits. White if the palette
+-- can't be read, so that a color can never stop the session from starting.
+local function color(name, alpha)
+    local hex = palette:match('"' .. name .. '"%s*:%s*"#(%x+)"') or "ffffff"
+    return "rgba(" .. hex .. (alpha or "ff") .. ")"
+end
 
 -- Height of the shell's top bar plus its margins (Theme.gap + Theme.barHeight),
 -- which the half-screen snaps keep clear of.
@@ -57,7 +79,7 @@ hl.monitor({
 })
 
 -- The facet pointer (cursor/make_cursor.py); other shapes come from Adwaita.
-hl.env("XCURSOR_THEME", "Facet-cursors")
+hl.env("XCURSOR_THEME", "Facet-cursors-" .. theme)
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
@@ -76,8 +98,8 @@ hl.config({
         gaps_out = 10,
         border_size = 1,
         col = {
-            active_border   = cyan,
-            inactive_border = cyanDim,
+            active_border   = color("accent"),
+            inactive_border = color("line"),
         },
         resize_on_border = true,
         extend_border_grab_area = 12,
@@ -95,12 +117,13 @@ hl.config({
         rounding = 6,
         active_opacity   = 1.0,
         inactive_opacity = 0.96,
-        -- A cyan glow around the focused window; inactive windows cast none.
+        -- An accent-colored glow around the focused window; inactive windows cast none.
         shadow = {
             enabled = true,
             range = 14,
             render_power = 2,
-            color = 0x2200e5ff,
+            -- White would outshine the window, so that palette has a dimmer glow.
+            color = color(palette:match('"glow"') and "glow" or "accent", "22"),
             color_inactive = 0x00000000,
         },
         blur = {
@@ -202,8 +225,8 @@ if hl.plugin.hyprbars then
         plugin = {
             hyprbars = {
                 bar_height = 28,
-                bar_color = barBlack,
-                ["col.text"] = "rgba(bdf8ffff)",
+                bar_color = color("surface", "ee"),
+                ["col.text"] = color("text"),
                 bar_text_font = "Space Grotesk",
                 bar_text_size = 10,
                 bar_text_align = "left",
@@ -212,7 +235,7 @@ if hl.plugin.hyprbars then
                 bar_part_of_window = true,
                 bar_precedence_over_border = true,
                 bar_blur = true,
-                inactive_button_color = "rgba(1a2a30ff)",
+                inactive_button_color = color("idle"),
                 on_double_click = dispatch('hl.dsp.window.fullscreen({ mode = "maximized" })'),
             },
         },
@@ -220,15 +243,15 @@ if hl.plugin.hyprbars then
 
     -- Buttons are added right to left; GNOME's order is minimize, maximize, close.
     hl.plugin.hyprbars.add_button({
-        bg_color = "rgba(ff3d6eff)", fg_color = "rgba(020608ff)", size = 12, icon = "×",
+        bg_color = color("alert"), fg_color = color("surface"), size = 12, icon = "×",
         action = dispatch("hl.dsp.window.close()"),
     })
     hl.plugin.hyprbars.add_button({
-        bg_color = cyan, fg_color = "rgba(020608ff)", size = 12, icon = "□",
+        bg_color = color("accent"), fg_color = color("surface"), size = 12, icon = "□",
         action = dispatch('hl.dsp.window.fullscreen({ mode = "maximized" })'),
     })
     hl.plugin.hyprbars.add_button({
-        bg_color = "rgba(1f7f8cff)", fg_color = "rgba(020608ff)", size = 12, icon = "–",
+        bg_color = color("lineHi"), fg_color = color("surface"), size = 12, icon = "–",
         action = dispatch('hl.dsp.window.move({ workspace = "special:minimized", follow = false })'),
     })
 
@@ -289,6 +312,53 @@ hl.on("window.open", function(win)
     if win.at.y < top then
         hl.dispatch(hl.dsp.window.move({ x = win.at.x, y = top, window = window }))
     end
+end)
+
+-- Minimized windows sit on a special workspace that must stay hidden. Focusing one
+-- (Alt+Tab, an app raising itself, ...) makes Hyprland show that workspace over the
+-- normal one, where minimizing does nothing and the windows below can't be selected.
+-- So a minimized window that gets the focus is restored instead.
+local function isMinimized(workspace)
+    return workspace ~= nil and workspace.name == "special:minimized"
+end
+
+local function afterEvent(callback)
+    hl.timer(callback, { timeout = 1, type = "oneshot" })
+end
+
+-- Set while restoring, which itself moves the focus around.
+local restoring = false
+
+hl.on("window.active", function(win)
+    if restoring or not win or not isMinimized(win.workspace) then return end
+    restoring = true
+    -- Showing the workspace focuses its last window before the one asked for, so
+    -- look at which has the focus only once that has settled.
+    afterEvent(function()
+        local active, m = hl.get_active_window(), hl.get_active_monitor()
+        if active and m and isMinimized(active.workspace) and isMinimized(m.active_special_workspace) then
+            local window = "address:" .. active.address
+            hl.dispatch(hl.dsp.window.move({ workspace = m.active_workspace.id, follow = false, window = window }))
+            hl.dispatch(hl.dsp.focus({ window = window }))
+            hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
+        end
+        restoring = false
+    end)
+end)
+
+-- Hyprland can leave the focus on a window that was just minimized. Pass it to the
+-- most recently used window still in view, if there is one.
+hl.on("window.move_to_workspace", function(_, workspace)
+    if not isMinimized(workspace) then return end
+    afterEvent(function()
+        local active, m = hl.get_active_window(), hl.get_active_monitor()
+        if not active or not m or not isMinimized(active.workspace) then return end
+        local next
+        for _, w in ipairs(hl.get_workspace_windows(m.active_workspace.id)) do
+            if w.mapped and (not next or w.focus_history_id < next.focus_history_id) then next = w end
+        end
+        if next then hl.dispatch(hl.dsp.focus({ window = "address:" .. next.address })) end
+    end)
 end)
 
 local overview = "facet ipc call overview toggle"

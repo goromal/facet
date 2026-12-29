@@ -37,6 +37,7 @@ PanelWindow {
 
     NeonPanel {
         anchors.fill: parent
+        radius: Theme.barRadius
     }
 
     Row {

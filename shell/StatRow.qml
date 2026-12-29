@@ -1,7 +1,7 @@
 import QtQuick
 
 // One "label ........ value" line in a panel. With a fraction in [0, 1], a level
-// bar sits under the line (red above alertAt).
+// bar sits under the line (alert-colored above alertAt).
 Column {
     id: root
 

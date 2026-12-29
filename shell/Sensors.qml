@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Live system readings from scripts/sensors.sh: CPU, memory, load, network,
-// storage, hwmon temperatures/fans/voltages, backlight and wallpaper mtime.
+// storage, hwmon temperatures/fans/voltages, and backlight.
 Singleton {
     id: root
 

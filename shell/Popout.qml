@@ -1,13 +1,15 @@
 import QtQuick
 import Quickshell
 
-// A dropdown panel hanging under a bar item, right-aligned to it. Clicking
+// A dropdown panel hanging under a bar item, right-aligned to it (or left-aligned,
+// for items at the left end of the bar). Clicking
 // anywhere outside closes it, like GNOME's top-bar menus.
 PopupWindow {
     id: root
 
     required property Item anchorItem
     property int panelWidth: 320
+    property bool alignLeft: false
     default property alias content: body.data
 
     // When the popup last closed. A click on the bar item that opened it first
@@ -24,8 +26,8 @@ PopupWindow {
     anchor.rect.y: 0
     anchor.rect.width: anchorItem.width
     anchor.rect.height: anchorItem.height + Theme.gap / 2
-    anchor.edges: Edges.Bottom | Edges.Right
-    anchor.gravity: Edges.Bottom | Edges.Left
+    anchor.edges: Edges.Bottom | (alignLeft ? Edges.Left : Edges.Right)
+    anchor.gravity: Edges.Bottom | (alignLeft ? Edges.Right : Edges.Left)
     grabFocus: true
     color: "transparent"
     implicitWidth: panelWidth

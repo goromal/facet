@@ -16,6 +16,15 @@ state_dir="${XDG_RUNTIME_DIR:-/tmp}/facet"
 path_file="$state_dir/shell-path"
 # Logs live outside the runtime dir so they survive a reboot.
 log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
+# Generated GTK styling. A reboot empties the runtime dir, so even after a crash or a
+# power loss it can't show up in GNOME.
+gtk_dir="${XDG_RUNTIME_DIR:-$log_dir}/facet-gtk"
+# The color palettes, and the name of the selected one (watched by the shell).
+themes_file="$share/shell/themes.json"
+theme_file="$log_dir/theme"
+# Facet's own wallpaper, and the number of the selected one (watched by the shell).
+wallpaper_image="$log_dir/wallpaper.png"
+wallpaper_file="$log_dir/wallpaper"
 
 usage() {
     cat <<EOF
@@ -27,6 +36,10 @@ usage: facet <command> [args]
                    (default: ./shell if present)
   restart          restart the shell from the directory it last ran from
   kill             stop the shell
+  theme [NAME]     switch the color theme: cyan, green, red, gold or white (default: the next one).
+                   Kept across logins
+  wallpaper [N]    show wallpaper N of those 'wallpaper-regen --list' names (default:
+                   render the current one again); kept across logins
   portals          restart the desktop portals for this session (run at login)
   windows save     remember the open windows (the bar's capture button), replacing
                    what was remembered before
@@ -57,12 +70,90 @@ stop_portals() {
 restart_portals() {
     # Hyprland exports these too, but asynchronously; the portals must not start
     # before the new values are in place.
-    local vars=(DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP PATH XDG_DATA_DIRS)
+    local vars=(DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP PATH XDG_DATA_DIRS GTK3_MODULES)
     systemctl --user import-environment "${vars[@]}" 2>/dev/null || true
     dbus-update-activation-environment --systemd "${vars[@]}" 2>/dev/null || true
     stop_portals
     # The backends start on demand, from the frontend.
     systemctl --user start xdg-desktop-portal 2>/dev/null || echo "facet: could not start xdg-desktop-portal" >&2
+}
+
+# The selected theme; cyan if none is saved or the saved one no longer exists.
+current_theme() {
+    local name=""
+    [[ ! -r "$theme_file" ]] || name="$(< "$theme_file")"
+    jq -r --arg name "$name" 'if has($name) then $name else "cyan" end' "$themes_file" 2>/dev/null || echo cyan
+}
+
+# GTK apps in the selected theme's colors: menus in facet's own style, and windows in a
+# recolored copy of the system's GTK theme (gtk/recolor.py) with matching icons. In cyan
+# that copy is the original. It is still needed: an app started in red has the red one
+# in its startup CSS, and only another complete theme overrides that. The user CSS
+# (home-manager) imports the CSS files through links in the state dir, and
+# gtk/menus-reload.c applies them all to running apps. They exist only during a Facet
+# session, so GNOME is unaffected.
+write_gtk_theme() {
+    local name colors v out icons windows=""
+    name="$(current_theme)"
+    colors="$(jq -r --arg name "$name" '.[$name] | to_entries[] | "s/@\(.key)@/\(.value)/g"' "$themes_file")" || return 1
+    icons="$(jq -r --arg name "$name" '.[$name].icons // ""' "$themes_file")"
+    [[ ! -d "$share/../themes/Facet-$name" ]] || windows="Facet-$name"
+    mkdir -p "$gtk_dir" || return 1
+    # Before the CSS, whose change makes apps reload both.
+    printf '[gtk]\ntheme=%s\nicons=%s\n' "$windows" "$icons" > "$gtk_dir/gtk.ini.tmp" && mv -f "$gtk_dir/gtk.ini.tmp" "$gtk_dir/gtk.ini" || return 1
+    # For the Terminator plugin (terminator/facet.py).
+    jq --arg name "$name" '.[$name] // {}' "$share/terminator/colors.json" > "$gtk_dir/terminator.json.tmp" && mv -f "$gtk_dir/terminator.json.tmp" "$gtk_dir/terminator.json" || return 1
+    for v in 3 4; do
+        out="$gtk_dir/gtk$v-menus.css"
+        # Replaced in one step, as apps may read it at any time.
+        {
+            # GTK 3 selects the window theme by name instead (gtk.ini).
+            [[ $v != 4 || -z "$windows" ]] ||
+                echo "@import url(\"file://$(readlink -f "$share/../themes/$windows")/gtk-4.0/gtk.css\");"
+            sed "$colors" "$share/gtk/menus-gtk$v.css.in"
+        } > "$out.tmp" && mv -f "$out.tmp" "$out" && ln -sfn "$out" "$log_dir/gtk$v-menus.css" || return 1
+    done
+}
+
+set_theme() {
+    local name="${1:-}" tmp
+    if [[ -z "$name" ]]; then
+        name="$(jq -r --arg name "$(current_theme)" 'keys_unsorted | .[(index($name) + 1) % length]' "$themes_file")"
+    elif ! jq -e --arg name "$name" 'has($name)' "$themes_file" > /dev/null; then
+        echo "facet: no theme '$name' (themes: $(jq -r 'keys_unsorted | join(", ")' "$themes_file"))" >&2
+        exit 1
+    fi
+    mkdir -p "$log_dir"
+    # Replaced in one step, so the shell never reads a half-written name.
+    tmp="$(mktemp "$theme_file.XXXXXX")"
+    echo "$name" > "$tmp"
+    mv -f "$tmp" "$theme_file"
+    echo "facet: theme $name"
+
+    # Outside a Facet session (e.g. from GNOME) the choice applies at the next login.
+    if [[ -z "${FACET_THEMES:-}" || -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+        echo "facet: not in a Facet session; it applies fully at the next Facet login"
+        return 0
+    fi
+    write_gtk_theme || echo "facet: could not write the GTK styling" >&2
+    # Hyprland keeps drawing the old pointer until its shape changes, except when a
+    # hidden pointer reappears. So hide it (Hyprland checks every half second) while
+    # the theme changes; the reload, which also applies the colors, shows it again.
+    hyprctl eval 'hl.config({ cursor = { invisible = true } })' > /dev/null || true
+    hyprctl setcursor "Facet-cursors-$name" "${XCURSOR_SIZE:-24}" > /dev/null || echo "facet: could not change the pointer" >&2
+    sleep 0.6
+    hyprctl reload > /dev/null || echo "facet: could not reload Hyprland" >&2
+}
+
+set_wallpaper() {
+    local index="${1:-}"
+    if [[ -z "$index" ]]; then
+        [[ -r "$wallpaper_file" ]] || return 0
+        index="$(< "$wallpaper_file")"
+    fi
+    mkdir -p "$log_dir"
+    wallpaper-regen "$index" "$wallpaper_image"
+    echo "$index" > "$wallpaper_file"
 }
 
 current_path() {
@@ -95,14 +186,15 @@ start_shell() {
 }
 
 screenshot() {
-    local mode="${1:-area}" dir file geometry
+    local mode="${1:-area}" dir file geometry accent
     dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
     mkdir -p "$dir"
     file="$dir/Screenshot From $(date '+%Y-%m-%d %H-%M-%S').png"
     case "$mode" in
         area)
             # Escape cancels the selection.
-            geometry="$(slurp -b 00000066 -c 00e5ffff -s 00e5ff1a -w 2)" || exit 0
+            accent="$(jq -r --arg name "$(current_theme)" '.[$name].accent' "$themes_file")"
+            geometry="$(slurp -b 00000066 -c "${accent}ff" -s "${accent}1a" -w 2)" || exit 0
             grim -g "$geometry" "$file"
             ;;
         screen)
@@ -311,18 +403,24 @@ case "$cmd" in
         # which also restyled libadwaita apps; remove what it left behind.
         rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Facet"
         # The facet pointer, for Hyprland and the apps it starts.
-        export XCURSOR_THEME=Facet-cursors XCURSOR_SIZE=24
-        # Menu styling for GTK 3 and GTK 4 apps. The user CSS (home-manager) imports
-        # these files, which exist only during a Facet session, so GNOME keeps its
-        # own menus. Written fresh each time: a read-only copy left by a session
-        # that was cut short (e.g. by a reboot) could not be overwritten.
-        for v in 3 4; do
-            { rm -f "$log_dir/gtk$v-menus.css" && install -m 0644 "$share/gtk/menus-gtk$v.css" "$log_dir/gtk$v-menus.css"; } ||
-                echo "facet: could not write GTK $v menu styling" >&2
-        done
+        export XCURSOR_THEME="Facet-cursors-$(current_theme)" XCURSOR_SIZE=24
+        # Where hypr/hyprland.lua reads its colors.
+        export FACET_THEMES="$themes_file"
+        write_gtk_theme || echo "facet: could not write the GTK styling" >&2
+        # Lets running GTK 3 apps follow a theme change (Files, on GTK 4, does so
+        # through an extension).
+        [[ -z "${FACET_GTK3_RELOAD:-}" ]] || export GTK3_MODULES="${GTK3_MODULES:+$GTK3_MODULES:}$FACET_GTK3_RELOAD"
+        # In Facet the wallpaper changes only when the user picks one, so it has its own
+        # image, starting from the current one, and the timer that replaces GNOME's
+        # rests until logout. A picked one is rendered again for its version label.
+        [[ -e "$wallpaper_image" ]] || cp "$HOME/.background-image" "$wallpaper_image" 2>/dev/null || true
+        systemctl --user stop wallpaper-regen.timer 2>/dev/null || true
+        (set_wallpaper > /dev/null 2>&1 || true) &
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
-        rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
+        rm -rf "$gtk_dir" "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
+        systemctl --user start wallpaper-regen.timer 2>/dev/null || true
+        systemctl --user unset-environment GTK3_MODULES 2>/dev/null || true
         # Portals left running would keep this session's dead display, e.g. into a
         # GNOME login that follows.
         stop_portals
@@ -356,6 +454,12 @@ case "$cmd" in
         ;;
     portals)
         restart_portals
+        ;;
+    theme)
+        set_theme "$@"
+        ;;
+    wallpaper)
+        set_wallpaper "$@"
         ;;
     windows)
         case "${1:-}" in

@@ -6,7 +6,7 @@ import Quickshell.Services.Pam
 import Quickshell.Wayland
 
 // Lock screen over the ext-session-lock protocol: black, the logo in white with a
-// soft cyan glow, the time, and a password field checked through PAM (service
+// soft accent glow, the time, and a password field checked through PAM (service
 // "facet-lock"). If the shell dies while locked, the compositor keeps the session
 // locked.
 //

@@ -1,36 +1,23 @@
 import QtQuick
-import Quickshell
 
-// Regenerates the wallpaper by starting the same user service the timer runs
-// (wallpaper-regen.service). The icon spins until the new image lands, which
-// Sensors notices as a change in ~/.background-image's mtime, or a minute passes.
+// Opens the theme and wallpaper picker. The icon spins while a picked wallpaper is rendered.
 MouseArea {
     id: root
 
-    property bool busy: false
-    property real startMtime: 0
-    readonly property real mtime: Sensors.data ? Sensors.data.wallpaper.mtime : 0
+    readonly property bool busy: Wallpapers.pending >= 0
 
     width: 22
     height: Theme.barHeight
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
 
-    onClicked: {
-        if (busy) return;
-        busy = true;
-        startMtime = mtime;
-        giveUp.restart();
-        Quickshell.execDetached(["systemctl", "--user", "start", "wallpaper-regen.service"]);
-    }
-    onMtimeChanged: if (busy && mtime !== startMtime) busy = false
+    onClicked: carousel.toggle()
     onBusyChanged: if (!busy) icon.rotation = 0
 
-    Timer {
-        id: giveUp
+    WallpaperCarousel {
+        id: carousel
 
-        interval: 60000
-        onTriggered: root.busy = false
+        anchorItem: root
     }
 
     // A circular arrow: an open arc with an arrowhead on its leading end.
@@ -41,7 +28,7 @@ MouseArea {
         width: 14
         height: 14
 
-        readonly property color tint: root.busy || root.containsMouse ? Theme.accent : Theme.muted
+        readonly property color tint: root.busy || root.containsMouse || carousel.visible ? Theme.accent : Theme.muted
         onTintChanged: requestPaint()
 
         onPaint: {
