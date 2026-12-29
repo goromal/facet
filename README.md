@@ -103,9 +103,9 @@ facet theme red      # a particular one
 The quick settings dropdown in the bar has the same choice as buttons.
 
 The choice is saved in `~/.local/state/facet/theme` and kept across logins. The shell,
-drone, window borders, title bars and pointer change at once. GTK apps read their menu
-colors when they start, so ones already open (Files included) keep the old menus until
-they are restarted, and some may keep the old pointer. Alerts are pink-red, or amber in
+drone, window borders, title bars and pointer change at once, and so do the menus of Files and GTK 3 apps
+(`gtk/menus-reload.c`). Other GTK 4 apps read their menu colors only when they start,
+so they need a restart, and some apps may keep the old pointer until then. Alerts are pink-red, or amber in
 the red theme so that they stand out.
 
 Only Facet's own colors change: app icons and the look of GTK windows come from the
@@ -125,7 +125,7 @@ keys. A new theme's pointer is generated when the package is built.
 | `bin/facet` | CLI that starts the session and drives the shell. |
 | `lib/chrome-apps.py` | Reads Chrome's open app windows for window capture. |
 | `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
-| `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session. |
+| `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session, and the module that reloads it live. |
 | `cursor/` | Generator for the `Facet-cursors-*` pointer themes (built by the package). |
 | `docs/` | The screenshot shown above. |
 

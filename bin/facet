@@ -31,8 +31,7 @@ usage: facet <command> [args]
   restart          restart the shell from the directory it last ran from
   kill             stop the shell
   theme [NAME]     switch the color theme: cyan, green or red (default: the next one).
-                   Kept across logins; apps already open keep their menu colors
-                   until they are restarted
+                   Kept across logins
   portals          restart the desktop portals for this session (run at login)
   windows save     remember the open windows (the bar's capture button), replacing
                    what was remembered before
@@ -80,14 +79,14 @@ current_theme() {
 
 # Menu styling for GTK 3 and GTK 4 apps, in the selected theme's colors. The user CSS
 # (home-manager) imports these files, which exist only during a Facet session, so
-# GNOME keeps its own menus. Written fresh each time: a read-only copy left by a
-# session that was cut short (e.g. by a reboot) could not be overwritten.
+# GNOME keeps its own menus.
 write_gtk_menus() {
     local colors v out
     colors="$(jq -r --arg name "$(current_theme)" '.[$name] | to_entries[] | "s/@\(.key)@/\(.value)/g"' "$themes_file")" || return 1
     for v in 3 4; do
         out="$log_dir/gtk$v-menus.css"
-        rm -f "$out" && sed "$colors" "$share/gtk/menus-gtk$v.css.in" > "$out" || return 1
+        # Replaced in one step: running apps reload it (gtk/menus-reload.c).
+        sed "$colors" "$share/gtk/menus-gtk$v.css.in" > "$out.tmp" && mv -f "$out.tmp" "$out" || return 1
     done
 }
 
@@ -372,6 +371,9 @@ case "$cmd" in
         # Where hypr/hyprland.lua reads its colors.
         export FACET_THEMES="$themes_file"
         write_gtk_menus || echo "facet: could not write the GTK menu styling" >&2
+        # Lets running GTK 3 apps follow a theme change (Files, on GTK 4, does so
+        # through an extension).
+        [[ -z "${FACET_GTK3_RELOAD:-}" ]] || export GTK3_MODULES="${GTK3_MODULES:+$GTK3_MODULES:}$FACET_GTK3_RELOAD"
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
         rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
