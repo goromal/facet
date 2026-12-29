@@ -69,8 +69,11 @@ windows with title bars, and an overview of every window.
   on release calls `facet.snap()` in `hypr/hyprland.lua`.
 - **Menus:** near-black with accent-colored hover, in Facet only. The GTK 3 and GTK 4 user CSS
   (home-manager) import `~/.local/state/facet/gtk{3,4}-menus.css`, which
-  `facet session` creates at login (from the templates in `gtk/`) and deletes at logout. (Selecting a theme with
-  `GTK_THEME` instead also restyles libadwaita apps such as Files, so facet doesn't.)
+  `facet session` creates at login (from the templates in `gtk/`) and deletes at logout.
+  They link to files in the runtime dir, so a crash can't leave them behind for GNOME.
+- **App windows:** Files and other GTK apps keep the system's look in cyan. In green and
+  red they use a recolored copy of the system's GTK theme (Nordic), made at build time by
+  `gtk/recolor.py`, and the matching Nordzy icons. This too is in Facet only.
 - **Pointer:** a minimalist swept-wing shape, two halves with a thin gap, white and
   the accent color with a black outline so it shows on any background
   (`Facet-cursors-cyan`, `-green` and `-red`; other
@@ -106,16 +109,16 @@ facet theme red      # a particular one
 The panel under the bar's circular arrow button has the same choice as buttons.
 
 The choice is saved in `~/.local/state/facet/theme` and kept across logins. The shell,
-drone, window borders, title bars and pointer change at once, and so do the menus of Files and GTK 3 apps
-(`gtk/menus-reload.c`). Other GTK 4 apps read their menu colors only when they start,
-so they need a restart, and some apps may keep the old pointer until then. Alerts are pink-red, or amber in
-the red theme so that they stand out.
+drone, window borders, title bars and pointer change at once, and so do Files and GTK 3
+apps, with their menus and icons (`gtk/menus-reload.c`). Other GTK 4 apps change when
+they are next started, and keep the system's icons; some apps may keep the old pointer
+until then. Alerts are pink-red, or amber in the red theme so that they stand out.
 
-Only Facet's own colors change: app icons and the look of GTK windows come from the
-system's icon and GTK themes, and the wallpaper image is left alone.
+The launcher's app icons and the wallpaper stay the same in every theme.
 
 To change a palette or add one, edit `shell/themes.json`; every theme needs the same
-keys. A new theme's pointer is generated when the package is built.
+keys, and `icons` can name an icon theme. A new theme's pointer and GTK theme are generated
+when the package is built.
 
 ## Layout
 
@@ -128,7 +131,7 @@ keys. A new theme's pointer is generated when the package is built.
 | `bin/facet` | CLI that starts the session and drives the shell. |
 | `lib/chrome-apps.py` | Reads Chrome's open app windows for window capture. |
 | `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
-| `gtk/` | GTK 3 / GTK 4 menu styling applied in the Facet session, and the module that reloads it live. |
+| `gtk/` | GTK 3 / GTK 4 menu styling and window recoloring for the Facet session, and the module that reloads them live. |
 | `cursor/` | Generator for the `Facet-cursors-*` pointer themes (built by the package). |
 | `docs/` | The screenshot shown above. |
 

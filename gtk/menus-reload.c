@@ -1,11 +1,13 @@
 /* facet: makes running GTK apps follow `facet theme`.
  *
- * GTK reads the user CSS, and with it facet's menu colors, only when an app starts.
- * This watches facet's generated menu CSS and reapplies it whenever it is rewritten.
+ * GTK reads the user CSS, and with it facet's colors, only when an app starts. This
+ * watches facet's generated CSS and reapplies it whenever it is rewritten. It also
+ * switches the app to the icon theme, and on GTK 3 the window theme, that gtk.ini
+ * names (GTK 4 window colors are in the CSS). A setting it doesn't name is the system's.
  * It is built twice, from this one file:
  *   - for GTK 3, as a module that apps load because the session sets GTK3_MODULES;
  *   - for GTK 4, which has no modules, as a Files (Nautilus) extension.
- * Without the CSS file (outside a Facet session) it adds no styling.
+ * Without these files (outside a Facet session) it changes nothing.
  */
 #include <gtk/gtk.h>
 #include <gmodule.h>
@@ -16,9 +18,31 @@
 static GtkCssProvider *provider;
 static GFileMonitor *monitor;
 
+static void apply_setting(GKeyFile *ini, const char *key, const char *property)
+{
+    GtkSettings *settings = gtk_settings_get_default();
+    char *value = g_key_file_get_string(ini, "gtk", key, NULL);
+
+    if (value && *value)
+        g_object_set(settings, property, value, NULL);
+    else
+        gtk_settings_reset_property(settings, property);
+    g_free(value);
+}
+
 static void load(GFile *file)
 {
     char *css = NULL;
+    char *path = g_build_filename(g_get_user_runtime_dir(), "facet-gtk", "gtk.ini", NULL);
+    GKeyFile *ini = g_key_file_new();
+
+    g_key_file_load_from_file(ini, path, G_KEY_FILE_NONE, NULL);
+    apply_setting(ini, "icons", "gtk-icon-theme-name");
+#if GTK_MAJOR_VERSION < 4
+    apply_setting(ini, "theme", "gtk-theme-name");
+#endif
+    g_key_file_free(ini);
+    g_free(path);
 
     if (!g_file_load_contents(file, NULL, &css, NULL, NULL, NULL))
         css = g_strdup("");
@@ -49,7 +73,7 @@ static gboolean start(gpointer data)
     if (!target || provider)
         return G_SOURCE_REMOVE;
 
-    path = g_strdup_printf("%s/facet/gtk%d-menus.css", g_get_user_state_dir(), GTK_MAJOR_VERSION);
+    path = g_strdup_printf("%s/facet-gtk/gtk%d-menus.css", g_get_user_runtime_dir(), GTK_MAJOR_VERSION);
     file = g_file_new_for_path(path);
     g_free(path);
 

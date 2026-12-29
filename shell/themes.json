@@ -29,6 +29,7 @@
         "idle": "#1a3023",
         "accent": "#1aff7a",
         "accentDim": "#004822",
+        "icons": "Nordzy-green",
         "alert": "#ff3d6e"
     },
     "red": {
@@ -45,6 +46,7 @@
         "idle": "#30191c",
         "accent": "#c92a38",
         "accentDim": "#2e070c",
+        "icons": "Nordzy-red",
         "alert": "#ffb000"
     }
 }

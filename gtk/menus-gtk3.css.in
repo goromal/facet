@@ -1,5 +1,5 @@
 /* facet: GTK 3 menus, near-black with accent-colored hover.
- * `facet` fills in the @name@ colors from shell/themes.json and writes the result to
+ * `facet` fills in the @name@ colors from shell/themes.json and links the result into
  * ~/.local/state/facet/, which the GTK user CSS imports, so it applies only in Facet. */
 
 menu,
