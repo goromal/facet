@@ -39,6 +39,7 @@ Singleton {
 
     readonly property int gap: 10
     readonly property int barHeight: 34
+    readonly property int barRadius: 8
     // Size of the 45-degree corner cut on every panel.
     readonly property int cut: 9
     // Horizontal shear of meter segments and workspace pips.

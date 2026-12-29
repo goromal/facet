@@ -23,7 +23,9 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        fillColor: root.fill
+        // Never fully transparent: when the fill turns transparent, the curve renderer
+        // ignores a stroke color that changes with it, leaving the old outline.
+        fillColor: Qt.rgba(root.fill.r, root.fill.g, root.fill.b, Math.max(root.fill.a, 1 / 255))
         strokeColor: root.strokeWidth > 0 ? root.stroke : "transparent"
         strokeWidth: root.strokeWidth
         joinStyle: ShapePath.MiterJoin

@@ -148,6 +148,25 @@ Popout {
         }
     }
 
+    Section {
+        title: "Theme"
+
+        Row {
+            id: themes
+
+            width: parent.width
+            spacing: 8
+
+            Repeater {
+                model: Object.keys(Theme.palettes)
+
+                ThemeButton {
+                    width: (themes.width - 2 * themes.spacing) / 3
+                }
+            }
+        }
+    }
+
     // Everything else: GNOME Settings, told it runs under GNOME (it refuses
     // otherwise). Its service-backed panels (Wi-Fi, Bluetooth, sound, power,
     // printers, users...) work here.
@@ -200,6 +219,46 @@ Popout {
             width: parent.cell
             text: "Power off"
             command: ["systemctl", "poweroff"]
+        }
+    }
+
+    // Switches to one color theme; its swatch shows that theme's accent.
+    component ThemeButton: MouseArea {
+        id: themeButton
+
+        required property string modelData
+        readonly property bool current: Theme.name === modelData
+
+        implicitHeight: 30
+        cursorShape: Qt.PointingHandCursor
+        hoverEnabled: true
+        onClicked: if (!current) Quickshell.execDetached(["facet", "theme", modelData])
+
+        ChamferRect {
+            anchors.fill: parent
+            cut: 6
+            fill: themeButton.current ? Theme.accentDim : (themeButton.containsMouse ? Theme.surfaceHi : "transparent")
+            stroke: themeButton.current ? Theme.accent : Theme.line
+        }
+
+        Row {
+            anchors.centerIn: parent
+            spacing: 8
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 8
+                height: 8
+                radius: 4
+                color: Theme.palettes[themeButton.modelData].accent
+            }
+
+            Label {
+                caps: true
+                text: themeButton.modelData
+                font.pixelSize: 9
+                color: themeButton.current ? Theme.text : Theme.muted
+            }
         }
     }
 

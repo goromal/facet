@@ -19,7 +19,7 @@ windows with title bars, and an overview of every window.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
   extension (click for every sensor: CPU, memory, temperatures, fans, voltages,
   network, storage); the tray; then volume, battery and clock (click for quick
-  settings: volume and brightness sliders, Wi-Fi, power mode, microphone, Bluetooth,
+  settings: volume and brightness sliders, Wi-Fi, power mode, microphone, Bluetooth, theme,
   suspend / log out / restart / power off, which take two clicks; and All settings).
 - **Settings:** GNOME Settings, launched as if under GNOME (it refuses to start
   otherwise), from quick settings or the launcher's "Settings" entry
@@ -99,6 +99,8 @@ windows with title bars, and an overview of every window.
 facet theme          # the next theme: cyan, green, red
 facet theme red      # a particular one
 ```
+
+The quick settings dropdown in the bar has the same choice as buttons.
 
 The choice is saved in `~/.local/state/facet/theme` and kept across logins. The shell,
 drone, window borders, title bars and pointer change at once. GTK apps read their menu
