@@ -1,0 +1,38 @@
+/* facet: GTK 4 menus (popover menus), near-black with accent-colored hover.
+ * `facet` fills in the @name@ colors from shell/themes.json and writes the result to
+ * ~/.local/state/facet/, which the GTK user CSS imports, so it applies only in Facet. */
+
+/* As specific as the GTK themes' own popover rules (e.g. Nordic's), so these win. */
+popover.menu > contents,
+popover.menu > arrow,
+popover.menu.background > contents,
+popover.menu.background > arrow {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @line@;
+    box-shadow: 0 4px 14px alpha(@accent@, 0.12);
+}
+
+popover.menu modelbutton {
+    color: @text@;
+    background-color: transparent;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+    background-color: @accentDim@;
+    color: @accent@;
+    box-shadow: inset 2px 0 @accent@;
+}
+
+popover.menu modelbutton:disabled {
+    color: @disabled@;
+}
+
+popover.menu modelbutton accelerator {
+    color: @muted@;
+}
+
+popover.menu separator {
+    background-color: @line@;
+}

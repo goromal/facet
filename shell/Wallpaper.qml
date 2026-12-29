@@ -71,6 +71,11 @@ PanelWindow {
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
 
+            Connections {
+                target: Theme
+                function onPaletteChanged() { canvas.requestPaint(); }
+            }
+
             function hexagon(ctx, cx, cy, r, rot) {
                 ctx.beginPath();
                 for (let i = 0; i <= 6; i++) {
@@ -88,7 +93,7 @@ PanelWindow {
                 ctx.reset();
 
                 const g = ctx.createLinearGradient(0, 0, w * 0.4, h);
-                g.addColorStop(0, "#0d0f14");
+                g.addColorStop(0, Theme.css(Theme.backdrop));
                 g.addColorStop(1, Theme.css(Theme.bg));
                 ctx.fillStyle = g;
                 ctx.fillRect(0, 0, w, h);

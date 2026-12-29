@@ -1,6 +1,6 @@
 import QtQuick
 
-// A black chamfered panel with a cyan edge that glows inward, like a lit Tron
+// A black chamfered panel with an accent-colored edge that glows inward, like a lit Tron
 // outline. The glow is a few inset outlines of fading strength rather than a
 // blurred layer: the blur's cached layer wasn't re-rendered when a panel shrank
 // (the launcher, as results narrowed), leaving a stale glowing outline behind.

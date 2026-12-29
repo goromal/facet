@@ -13,7 +13,7 @@ import Quickshell.Io
 // toward its travel, drawn as a small 3D model from a slightly raised camera, so a
 // bank shows the top of the airframe. When the pointer leaves it flies home, descends
 // and spins down. Right-clicking the desktop moves the home pad (remembered across
-// logins). It leaves a thin red trail that fades over a few seconds. Once landed and
+// logins). It leaves a thin trail in the alert color that fades over a few seconds. Once landed and
 // the trail has faded, nothing animates or repaints, so a parked drone costs nothing.
 Item {
     id: root
@@ -223,7 +223,15 @@ Item {
         }
     }
 
-    // Home pad: a flat cyan ring with an H, seen from the same raised camera.
+    // Canvases don't track the colors they were painted with.
+    Connections {
+        target: Theme
+        function onPaletteChanged() {
+            for (const canvas of [pad, ripple1, ripple2, drone]) canvas.requestPaint();
+        }
+    }
+
+    // Home pad: a flat accent-colored ring with an H, seen from the same raised camera.
     Canvas {
         id: pad
 
@@ -391,7 +399,7 @@ Item {
 
             const black = "rgba(0, 0, 0, 1)";
             const white = "rgba(255, 255, 255, 1)";
-            const cyan = Theme.css(Theme.accent);
+            const accent = Theme.css(Theme.accent);
             const reach = 20;
             const spin = root.rotorAngle * deg;
             const parts = [];
@@ -405,7 +413,7 @@ Item {
                     draw: () => {
                         outlined(P(fx * 6, 1, fz * 4), hub, 2.2);
                         line(hub, can, 6, black);
-                        line(hub, can, 3.6, cyan);
+                        line(hub, can, 3.6, accent);
                         // Rotor disc, brighter as it spins up.
                         if (root.rotor > 0.05) {
                             const disc = [];
@@ -466,10 +474,10 @@ Item {
                     }
                     // Canopy: a white wedge on top toward the nose.
                     poly([P(1, hy1, -4), P(9, hy1, -3), P(9, hy1, 3), P(1, hy1, 4), P(4, hy1 + 3, 0)], white, black, 1);
-                    // Lights: cyan at the nose, red at the tail (blinking in flight).
+                    // Lights: accent at the nose, alert at the tail (blinking in flight).
                     for (const fz of [-1, 1]) {
                         const n = P(hx + 0.5, 0.5, fz * 4.5);
-                        ctx.fillStyle = cyan;
+                        ctx.fillStyle = accent;
                         ctx.beginPath();
                         ctx.arc(n.x, n.y, 1.6, 0, 2 * Math.PI);
                         ctx.fill();
