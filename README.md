@@ -1,6 +1,6 @@
 # facet
 
-A black, Tron-like desktop, lit in cyan, green or red, built on
+A black, Tron-like desktop, lit in cyan, green, red, gold or white, built on
 [Quickshell](https://quickshell.org) and [Hyprland](https://hypr.land): chamfered neon panels, glowing window edges and sheared
 meters. It runs as a login session alongside GNOME, shares its pinned
 apps and icon theme, and manages windows the GNOME way: one workspace, floating
@@ -15,7 +15,7 @@ windows with title bars, and an overview of every window.
   (see **Color themes**) and a scrolling strip of wallpapers (see **Desktop**); a capture button that remembers the open
   windows (see **Window capture**); and your GNOME dash favorites (read live from
   `org.gnome.shell favorite-apps`).
-- **Bar, center:** the focused window's title, in red.
+- **Bar, center:** the focused window's title, in the alert color.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
   extension (click for every sensor: CPU, memory, temperatures, fans, voltages,
   network, storage); the tray; then volume, battery and clock (click for quick
@@ -71,14 +71,14 @@ windows with title bars, and an overview of every window.
   (home-manager) import `~/.local/state/facet/gtk{3,4}-menus.css`, which
   `facet session` creates at login (from the templates in `gtk/`) and deletes at logout.
   They link to files in the runtime dir, so a crash can't leave them behind for GNOME.
-- **App windows:** Files and other GTK apps keep the system's look in cyan. In green and
-  red they use a recolored copy of the system's GTK theme (Nordic), made at build time by
-  `gtk/recolor.py`, and the matching Nordzy icons. This too is in Facet only.
-- **Terminal:** in green and red, a Terminator plugin (`terminator/`) replaces the default
+- **App windows:** Files and other GTK apps keep the system's look in cyan. In the
+  other themes they use a recolored copy of the system's GTK theme (Nordic), made at build time by
+  `gtk/recolor.py`, and Nordzy icons with matching folders. This too is in Facet only.
+- **Terminal:** in every theme but cyan, a Terminator plugin (`terminator/`) replaces the default
   profile's colors, also in open terminals. Cyan and other sessions use the configured ones.
 - **Pointer:** a minimalist swept-wing shape, two halves with a thin gap, white and
   the accent color with a black outline so it shows on any background
-  (`Facet-cursors-cyan`, `-green` and `-red`; other
+  (`Facet-cursors-cyan`, `-green` and so on; other
   shapes such as text and resize are copied from Adwaita so each theme is
   self-contained, because Hyprland loads inherited themes in path order and would
   let Adwaita's pointer win). Hyprland's sync of its cursor theme into GNOME's
@@ -104,7 +104,7 @@ windows with title bars, and an overview of every window.
 ## Color themes
 
 ```sh
-facet theme          # the next theme: cyan, green, red
+facet theme          # the next theme: cyan, green, red, gold, white
 facet theme red      # a particular one
 ```
 
@@ -119,7 +119,8 @@ until then. Alerts are pink-red, or amber in the red theme so that they stand ou
 The launcher's app icons and the wallpaper stay the same in every theme.
 
 To change a palette or add one, edit `shell/themes.json`; every theme needs the same
-keys, and `icons` can name an icon theme. Terminal colors go in `terminator/colors.json`. A new theme's pointer and GTK theme are generated
+keys, and `icons` can name an icon theme, or `folders` give a color for
+generated ones (`Facet-icons-NAME`). `glow` can replace the accent in the window glow. Terminal colors go in `terminator/colors.json`. A new theme's pointer and GTK theme are generated
 when the package is built.
 
 ## Layout
@@ -133,7 +134,7 @@ when the package is built.
 | `bin/facet` | CLI that starts the session and drives the shell. |
 | `lib/chrome-apps.py` | Reads Chrome's open app windows for window capture. |
 | `plugin/` | `facet-csd`, a Hyprland plugin for client-side title-bar drags. |
-| `terminator/` | Terminal colors for the green and red themes, and the Terminator plugin that applies them. |
+| `terminator/` | Terminal colors for the themes other than cyan, and the Terminator plugin that applies them. |
 | `gtk/` | GTK 3 / GTK 4 menu styling and window recoloring for the Facet session, and the module that reloads them live. |
 | `cursor/` | Generator for the `Facet-cursors-*` pointer themes (built by the package). |
 | `docs/` | The screenshot shown above. |

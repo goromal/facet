@@ -1,13 +1,17 @@
-"""Recolor the system's GTK theme for facet's color themes.
+"""Recolor the system's GTK theme and folder icons for facet's color themes.
 
-Usage: recolor.py THEME_DIR OUT_DIR    (needs Pillow)
+Usage: recolor.py GTK_THEME_DIR ICON_THEME_DIR OUT_DIR    (needs Pillow)
 
-THEME_DIR is the Nordic theme. For every palette in shell/themes.json except cyan,
-whose windows keep the original, this writes OUT_DIR/Facet-NAME: the same theme with
-its slate surfaces and teal accent moved to the palette's hue. Surfaces keep their order
-from dark to light but get much darker, with near-black title bars, and only a hint of
-the hue: on lighter or more colorful ones, green and red look washed out. Colors that carry a meaning (warnings, tags) are left alone,
-except that red ones turn amber where red is the accent.
+GTK_THEME_DIR is the Nordic theme. For every palette in shell/themes.json except cyan,
+whose windows keep the original, this writes OUT_DIR/themes/Facet-NAME: the same theme
+with its slate surfaces and teal accent moved to the palette's hue, or to gray for a
+gray accent. Surfaces keep their order from dark to light but get much darker, with
+near-black title bars, and only a hint of the hue: lighter or more colorful ones look
+washed out. Colors that carry a meaning (warnings, tags) are left alone, except that red
+ones turn amber where red is the accent.
+
+ICON_THEME_DIR is the Nordzy theme. For every palette with a "folders" color, this writes
+OUT_DIR/icons/Facet-icons-NAME: its folder icons in that color, and otherwise Nordzy.
 """
 import colorsys
 import functools
@@ -26,6 +30,9 @@ COLOR = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\(\s*\d+\s*,\s*\d+
 # palettes in capitals (STRAWBERRY_100, ...) are for tags and stay.
 DECLARATIONS = re.compile(r"\{[^{}]*\}|^@define-color [a-z][^;]*;", re.M)
 
+# The color of Nordzy's folders.
+FOLDER = "#81a1c1"
+
 # Lightness of surfaces and text: Nordic's, and what it becomes. Title bars are at 0.2,
 # sidebars at 0.22, and window backgrounds from 0.28 to 0.32.
 LIGHTNESS = [(0, 0), (0.16, 0.035), (0.205, 0.045), (0.22, 0.08), (0.28, 0.115), (0.32, 0.14), (0.45, 0.36), (0.7, 0.7), (1, 1)]
@@ -43,7 +50,9 @@ def hls(hex_color):
 
 def recolorer(palette):
     accent, _, _ = hls(palette["accent"])
-    red_accent = accent * 360 > 330 or accent * 360 < 20
+    channels = bytes.fromhex(palette["accent"][1:])
+    tint = 1 if max(channels) - min(channels) > 25 else 0  # 0: a gray accent
+    red_accent = tint and (accent * 360 > 330 or accent * 360 < 20)
 
     @functools.lru_cache(maxsize=None)
     def recolor(r, g, b):
@@ -51,11 +60,11 @@ def recolorer(palette):
         degrees = h * 360
         if 160 <= degrees <= 250 and s >= 0.04:
             if degrees >= 205 and s < 0.3:
-                h, l, s = accent, surface_lightness(l), s * 0.5
+                h, l, s = accent, surface_lightness(l), s * 0.5 * tint
             else:
                 # Red looks darker than green, so links need a lighter one to be readable.
                 floor = 0.57 if red_accent and l >= 0.5 else 0
-                h, s, l = accent, min(s * 1.5, 0.42), max(floor, l * (0.88 if red_accent else 0.85))
+                h, s, l = accent, min(s * 1.5, 0.42) * tint, max(floor, l * (0.88 if red_accent else 0.85))
         elif red_accent and s >= 0.25 and (degrees >= 335 or degrees <= 20):
             h, s = 38 / 360, min(1, s * 1.4)
         else:
@@ -109,12 +118,33 @@ def build(source, target, palette):
         f.write(f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName={name}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n")
 
 
-def main(source, out_dir):
+def build_icons(source, target, color):
+    os.makedirs(os.path.join(target, "places", "scalable"))
+    for name in os.listdir(os.path.join(source, "places", "scalable")):
+        with open(os.path.join(source, "places", "scalable", name)) as f:
+            svg = f.read()
+        if FOLDER in svg:
+            with open(os.path.join(target, "places", "scalable", name), "w") as f:
+                f.write(svg.replace(FOLDER, color))
+    # An icon found here at any size hides Nordzy's, so the small ones are needed too.
+    for size in ("16", "22", "24"):
+        os.symlink(os.path.join(source, "places", size), os.path.join(target, "places", size))
+    with open(os.path.join(target, "index.theme"), "w") as f:
+        f.write(f"[Icon Theme]\nName={os.path.basename(target)}\nInherits=Nordzy,hicolor\n")
+        f.write("Directories=places/16,places/22,places/24,places/scalable\n")
+        for size in ("16", "22", "24"):
+            f.write(f"\n[places/{size}]\nSize={size}\nContext=Places\nType=Fixed\n")
+        f.write("\n[places/scalable]\nSize=64\nContext=Places\nMinSize=22\nMaxSize=512\nType=Scalable\n")
+
+
+def main(gtk_theme, icon_theme, out_dir):
     with open(PALETTES) as f:
         palettes = json.load(f)
     for name, palette in palettes.items():
         if name != "cyan":
-            build(source, os.path.join(out_dir, f"Facet-{name}"), palette)
+            build(gtk_theme, os.path.join(out_dir, "themes", f"Facet-{name}"), palette)
+        if "folders" in palette:
+            build_icons(icon_theme, os.path.join(out_dir, "icons", f"Facet-icons-{name}"), palette["folders"])
 
 
 if __name__ == "__main__":

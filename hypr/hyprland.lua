@@ -122,7 +122,8 @@ hl.config({
             enabled = true,
             range = 14,
             render_power = 2,
-            color = color("accent", "22"),
+            -- White would outshine the window, so that palette has a dimmer glow.
+            color = color(palette:match('"glow"') and "glow" or "accent", "22"),
             color_inactive = 0x00000000,
         },
         blur = {

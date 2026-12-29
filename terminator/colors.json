@@ -22,5 +22,29 @@
         "title_receive_bg_color": "#501c23",
         "title_inactive_fg_color": "#938788",
         "title_inactive_bg_color": "#1f1a1b"
+    },
+    "gold": {
+        "background_color": "#12100a",
+        "foreground_color": "#e6e0d2",
+        "cursor_color": "#e8b923",
+        "palette": "#28231a:#dc5a50:#8fb062:#d9ae3a:#729fc6:#c4769e:#66aba3:#dcd7ca:#7a705a:#ef8a7c:#b2cd86:#f0cf72:#9abddd:#dca2bf:#93cac3:#f7f4ec",
+        "title_transmit_fg_color": "#fff3d6",
+        "title_transmit_bg_color": "#5c470c",
+        "title_receive_fg_color": "#fff3d6",
+        "title_receive_bg_color": "#42340c",
+        "title_inactive_fg_color": "#938d7f",
+        "title_inactive_bg_color": "#1f1d17"
+    },
+    "white": {
+        "background_color": "#0f1011",
+        "foreground_color": "#e3e5e7",
+        "cursor_color": "#ffffff",
+        "palette": "#232527:#dc565e:#7dba7c:#cfa74a:#6aa1d0:#c4769e:#5fb0a8:#d6d8da:#6d7175:#ef878c:#a5d3a2:#e5c97e:#96c0e2:#dca2bf:#90cfc8:#ffffff",
+        "title_transmit_fg_color": "#ffffff",
+        "title_transmit_bg_color": "#4a4e53",
+        "title_receive_fg_color": "#ffffff",
+        "title_receive_bg_color": "#33373b",
+        "title_inactive_fg_color": "#8c8f92",
+        "title_inactive_bg_color": "#1c1d1e"
     }
 }

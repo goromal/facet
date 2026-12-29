@@ -48,5 +48,42 @@
         "accentDim": "#2e070c",
         "icons": "Nordzy-red",
         "alert": "#ffb000"
+    },
+    "gold": {
+        "bg": "#000000",
+        "backdrop": "#13110b",
+        "surface": "#0a0802",
+        "surfaceHi": "#1b1505",
+        "line": "#42340c",
+        "lineHi": "#7a6014",
+        "text": "#fff3d6",
+        "muted": "#a3926a",
+        "disabled": "#63552e",
+        "faint": "#50431c",
+        "idle": "#302a19",
+        "accent": "#e8b923",
+        "accentDim": "#453503",
+        "icons": "Facet-icons-gold",
+        "folders": "#cfa23a",
+        "alert": "#ff3d6e"
+    },
+    "white": {
+        "bg": "#000000",
+        "backdrop": "#101113",
+        "surface": "#060708",
+        "surfaceHi": "#141618",
+        "line": "#33373b",
+        "lineHi": "#5c6268",
+        "text": "#e6eaed",
+        "muted": "#8d949b",
+        "disabled": "#565c62",
+        "faint": "#42474c",
+        "idle": "#26292c",
+        "accent": "#eef1f4",
+        "glow": "#7d858d",
+        "accentDim": "#33383d",
+        "icons": "Facet-icons-white",
+        "folders": "#a9b0b8",
+        "alert": "#ff3d6e"
     }
 }

@@ -36,7 +36,7 @@ usage: facet <command> [args]
                    (default: ./shell if present)
   restart          restart the shell from the directory it last ran from
   kill             stop the shell
-  theme [NAME]     switch the color theme: cyan, green or red (default: the next one).
+  theme [NAME]     switch the color theme: cyan, green, red, gold or white (default: the next one).
                    Kept across logins
   wallpaper [N]    show wallpaper N of those 'wallpaper-regen --list' names (default:
                    render the current one again); kept across logins
