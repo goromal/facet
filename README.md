@@ -2,7 +2,7 @@
 
 A black, Tron-like desktop, lit in cyan, green or red, built on
 [Quickshell](https://quickshell.org) and [Hyprland](https://hypr.land): chamfered neon panels, glowing window edges and sheared
-meters. It runs as a login session alongside GNOME, shares its wallpaper, pinned
+meters. It runs as a login session alongside GNOME, shares its pinned
 apps and icon theme, and manages windows the GNOME way: one workspace, floating
 windows with title bars, and an overview of every window.
 
@@ -11,15 +11,15 @@ windows with title bars, and an overview of every window.
 ## What's on screen
 
 - **Bar, left:** the mark, your logo from `$FACET_LOGO` tinted in the accent color (click it for the
-  overview); a button that regenerates the wallpaper (starts `wallpaper-regen.service`,
-  spinning until the new image lands); a capture button that remembers the open
+  overview); a button that opens the look panel, with the color themes
+  (see **Color themes**) and a scrolling strip of wallpapers (see **Desktop**); a capture button that remembers the open
   windows (see **Window capture**); and your GNOME dash favorites (read live from
   `org.gnome.shell favorite-apps`).
 - **Bar, center:** the focused window's title, in red.
 - **Bar, right:** memory, 1-minute load and download rate, like GNOME's Vitals
   extension (click for every sensor: CPU, memory, temperatures, fans, voltages,
   network, storage); the tray; then volume, battery and clock (click for quick
-  settings: volume and brightness sliders, Wi-Fi, power mode, microphone, Bluetooth, theme,
+  settings: volume and brightness sliders, Wi-Fi, power mode, microphone, Bluetooth,
   suspend / log out / restart / power off, which take two clicks; and All settings).
 - **Settings:** GNOME Settings, launched as if under GNOME (it refuses to start
   otherwise), from quick settings or the launcher's "Settings" entry
@@ -29,8 +29,11 @@ windows with title bars, and an overview of every window.
   configure GNOME Shell and do nothing here.
 - **Launcher and overview** hide entries meant for other desktops (`OnlyShowIn` /
   `NotShowIn`) or whose `TryExec` isn't installed (`shell/scripts/hidden-apps.sh`).
-- **Desktop:** `~/.background-image`, the same file GNOME shows, cross-faded whenever
-  the `wallpaper-regen` timer replaces it. If the file is missing, a procedural
+- **Desktop:** the wallpaper picked in the carousel (or with `facet wallpaper N`),
+  cross-faded when it changes and kept across logins. Facet has its own image,
+  `~/.local/state/facet/wallpaper.png`, and pauses the `wallpaper-regen` timer that
+  rotates GNOME's until logout. The carousel lists what `wallpaper-regen --list`
+  prints; without that command the panel offers only the themes. If the image is missing, a procedural
   hexagon pattern with a large clock stands in.
 - **Drone:** a small quadrotor, drawn in profile as a 3D model, parked on a pad on the
   desktop. When the pointer is over bare desktop it spins up, takes off and chases the
@@ -100,7 +103,7 @@ facet theme          # the next theme: cyan, green, red
 facet theme red      # a particular one
 ```
 
-The quick settings dropdown in the bar has the same choice as buttons.
+The panel under the bar's circular arrow button has the same choice as buttons.
 
 The choice is saved in `~/.local/state/facet/theme` and kept across logins. The shell,
 drone, window borders, title bars and pointer change at once, and so do the menus of Files and GTK 3 apps

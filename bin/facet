@@ -19,6 +19,9 @@ log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/facet"
 # The color palettes, and the name of the selected one (watched by the shell).
 themes_file="$share/shell/themes.json"
 theme_file="$log_dir/theme"
+# Facet's own wallpaper, and the number of the selected one (watched by the shell).
+wallpaper_image="$log_dir/wallpaper.png"
+wallpaper_file="$log_dir/wallpaper"
 
 usage() {
     cat <<EOF
@@ -32,6 +35,8 @@ usage: facet <command> [args]
   kill             stop the shell
   theme [NAME]     switch the color theme: cyan, green or red (default: the next one).
                    Kept across logins
+  wallpaper [N]    show wallpaper N of those 'wallpaper-regen --list' names (default:
+                   render the current one again); kept across logins
   portals          restart the desktop portals for this session (run at login)
   windows save     remember the open windows (the bar's capture button), replacing
                    what was remembered before
@@ -118,6 +123,17 @@ set_theme() {
     hyprctl setcursor "Facet-cursors-$name" "${XCURSOR_SIZE:-24}" > /dev/null || echo "facet: could not change the pointer" >&2
     sleep 0.6
     hyprctl reload > /dev/null || echo "facet: could not reload Hyprland" >&2
+}
+
+set_wallpaper() {
+    local index="${1:-}"
+    if [[ -z "$index" ]]; then
+        [[ -r "$wallpaper_file" ]] || return 0
+        index="$(< "$wallpaper_file")"
+    fi
+    mkdir -p "$log_dir"
+    wallpaper-regen "$index" "$wallpaper_image"
+    echo "$index" > "$wallpaper_file"
 }
 
 current_path() {
@@ -374,9 +390,16 @@ case "$cmd" in
         # Lets running GTK 3 apps follow a theme change (Files, on GTK 4, does so
         # through an extension).
         [[ -z "${FACET_GTK3_RELOAD:-}" ]] || export GTK3_MODULES="${GTK3_MODULES:+$GTK3_MODULES:}$FACET_GTK3_RELOAD"
+        # In Facet the wallpaper changes only when the user picks one, so it has its own
+        # image, starting from the current one, and the timer that replaces GNOME's
+        # rests until logout. A picked one is rendered again for its version label.
+        [[ -e "$wallpaper_image" ]] || cp "$HOME/.background-image" "$wallpaper_image" 2>/dev/null || true
+        systemctl --user stop wallpaper-regen.timer 2>/dev/null || true
+        (set_wallpaper > /dev/null 2>&1 || true) &
         status=0
         start-hyprland -- --config "$share/hypr/hyprland.lua" "$@" > "$log_dir/session.log" 2>&1 || status=$?
         rm -f "$log_dir/gtk3-menus.css" "$log_dir/gtk4-menus.css"
+        systemctl --user start wallpaper-regen.timer 2>/dev/null || true
         # Portals left running would keep this session's dead display, e.g. into a
         # GNOME login that follows.
         stop_portals
@@ -413,6 +436,9 @@ case "$cmd" in
         ;;
     theme)
         set_theme "$@"
+        ;;
+    wallpaper)
+        set_wallpaper "$@"
         ;;
     windows)
         case "${1:-}" in

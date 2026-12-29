@@ -5,7 +5,6 @@
 set -u
 
 interval="${1:-5}"
-wallpaper="${HOME}/.background-image"
 
 read_cpu() { awk '/^cpu /{ idle = $5 + $6; total = 0; for (i = 2; i <= NF; i++) total += $i; print total, idle }' /proc/stat; }
 read_net() {
@@ -62,11 +61,9 @@ while true; do
         break
     done
 
-    bg_mtime=$(stat -c %Y "$wallpaper" 2>/dev/null || echo 0)
-
-    printf '{"cpu":%s,"freq":%s,"load":[%s,%s,%s],"procs":"%s","uptime":%s,"mem":%s,"disk":%s,"net":{"rx":%d,"tx":%d,"rxTotal":%d,"txTotal":%d},"temps":%s,"fans":%s,"volts":%s,"backlight":%s,"wallpaper":{"path":"%s","mtime":%s}}\n' \
+    printf '{"cpu":%s,"freq":%s,"load":[%s,%s,%s],"procs":"%s","uptime":%s,"mem":%s,"disk":%s,"net":{"rx":%d,"tx":%d,"rxTotal":%d,"txTotal":%d},"temps":%s,"fans":%s,"volts":%s,"backlight":%s}\n' \
         "$cpu" "$freq" "$l1" "$l5" "$l15" "$procs" "$uptime" "$mem" "${disk:-null}" \
         "$rx_rate" "$tx_rate" "$rx" "$tx" \
         "$(hwmon temp 1000 | json_list)" "$(hwmon fan 1 | json_list)" "$(hwmon in 1000 | json_list)" \
-        "$backlight" "$wallpaper" "$bg_mtime"
+        "$backlight"
 done
