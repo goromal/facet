@@ -4,9 +4,9 @@ Usage: recolor.py THEME_DIR OUT_DIR    (needs Pillow)
 
 THEME_DIR is the Nordic theme. For every palette in shell/themes.json except cyan,
 whose windows keep the original, this writes OUT_DIR/Facet-NAME: the same theme with
-its slate surfaces and teal accent moved to the palette's hue. Lightness steps, and so
-the contrast between parts, are kept; saturation stays low, as large bright surfaces
-would tire the eyes. Colors that carry a meaning (warnings, tags) are left alone,
+its slate surfaces and teal accent moved to the palette's hue. Surfaces keep their order
+from dark to light but get much darker, with near-black title bars, and only a hint of
+the hue: on lighter or more colorful ones, green and red look washed out. Colors that carry a meaning (warnings, tags) are left alone,
 except that red ones turn amber where red is the accent.
 """
 import colorsys
@@ -26,6 +26,16 @@ COLOR = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\(\s*\d+\s*,\s*\d+
 # palettes in capitals (STRAWBERRY_100, ...) are for tags and stay.
 DECLARATIONS = re.compile(r"\{[^{}]*\}|^@define-color [a-z][^;]*;", re.M)
 
+# Lightness of surfaces and text: Nordic's, and what it becomes. Title bars are at 0.2,
+# sidebars at 0.22, and window backgrounds from 0.28 to 0.32.
+LIGHTNESS = [(0, 0), (0.16, 0.035), (0.205, 0.045), (0.22, 0.08), (0.28, 0.115), (0.32, 0.14), (0.45, 0.36), (0.7, 0.7), (1, 1)]
+
+
+def surface_lightness(l):
+    for (x0, y0), (x1, y1) in zip(LIGHTNESS, LIGHTNESS[1:]):
+        if l <= x1:
+            return y0 + (y1 - y0) * (l - x0) / (x1 - x0)
+
 
 def hls(hex_color):
     return colorsys.rgb_to_hls(*(int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)))
@@ -41,9 +51,7 @@ def recolorer(palette):
         degrees = h * 360
         if 160 <= degrees <= 250 and s >= 0.04:
             if degrees >= 205 and s < 0.3:
-                # Surfaces get darker, toward the shell's black; text keeps its lightness.
-                h, s = accent, s * (0.75 if l < 0.5 else 0.5)
-                l *= min(1, max(0.72, 0.72 + (l - 0.35) * 0.8))
+                h, l, s = accent, surface_lightness(l), s * 0.5
             else:
                 # Red looks darker than green, so links need a lighter one to be readable.
                 floor = 0.57 if red_accent and l >= 0.5 else 0
