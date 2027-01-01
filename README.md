@@ -21,6 +21,9 @@ windows with title bars, and an overview of every window.
   network, storage); the tray; then volume, battery and clock (click for quick
   settings: volume and brightness sliders, Wi-Fi, power mode, microphone, Bluetooth,
   suspend / log out / restart / power off, which take two clicks; and All settings).
+  The arrow on the Wi-Fi tile lists the networks in range, to connect to or disconnect
+  from, and asks for a password when one is needed. The list opens by itself when
+  Wi-Fi is on but not connected.
 - **Settings:** GNOME Settings, launched as if under GNOME (it refuses to start
   otherwise), from quick settings or the launcher's "Settings" entry
   (`apps/facet-settings.desktop`, shown only in Facet). Its service-backed panels
