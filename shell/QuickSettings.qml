@@ -17,9 +17,16 @@ Popout {
     readonly property var source: Pipewire.defaultAudioSource
     readonly property var battery: UPower.displayDevice
     readonly property var backlight: Sensors.data ? Sensors.data.backlight : null
-    readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi && d.nmManaged) ?? null
     readonly property var wifiNetwork: wifiDevice ? (wifiDevice.networks.values.find(n => n.connected) ?? null) : null
     readonly property var bluetooth: Bluetooth.defaultAdapter
+
+    // Whether the network list is open: as last chosen, else when there is no connection.
+    property var wifiListChoice: null
+    readonly property bool wifiListOpen: Networking.wifiEnabled && wifiDevice !== null
+        && (wifiListChoice ?? wifiNetwork === null)
+
+    onVisibleChanged: if (visible) wifiListChoice = wifiNetwork === null
 
     // Brightness requested by the slider, shown until the sampler catches up.
     property real pendingBrightness: -1
@@ -112,6 +119,27 @@ Popout {
             on: Networking.wifiEnabled
             detail: !Networking.wifiEnabled ? "Off" : (root.wifiNetwork?.name ?? "Not connected")
             onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
+
+            // Opens the network list.
+            MouseArea {
+                id: wifiMore
+
+                visible: Networking.wifiEnabled && root.wifiDevice !== null
+                anchors.right: parent.right
+                width: 34
+                height: parent.height
+                cursorShape: Qt.PointingHandCursor
+                hoverEnabled: true
+                onClicked: root.wifiListChoice = !root.wifiListOpen
+
+                Label {
+                    anchors.centerIn: parent
+                    text: "›"
+                    rotation: root.wifiListOpen ? 90 : 0
+                    font.pixelSize: 20
+                    color: wifiMore.containsMouse ? Theme.accent : Theme.text
+                }
+            }
         }
 
         Tile {
@@ -146,6 +174,11 @@ Popout {
             detail: root.bluetooth?.enabled ? "On" : "Off"
             onClicked: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled
         }
+    }
+
+    WifiNetworks {
+        visible: root.visible && root.wifiListOpen
+        device: root.wifiDevice
     }
 
     // Everything else: GNOME Settings, told it runs under GNOME (it refuses
